@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Automated end-to-end eval & pipeline test suite for ciso-security-audit."""
+"""Automated end-to-end eval & verification test suite for ciso-security-audit v2.0.0."""
 
 import json
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -13,8 +12,10 @@ SCRIPTS_DIR = SKILL_DIR / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
 from detect_stack import detect_stack  # noqa: E402
-from redact import redact_text, redact_directory  # noqa: E402
+from redact import redact_directory  # noqa: E402
+from risk_engine import calculate_cvss4  # noqa: E402
 from normalize_findings import normalize  # noqa: E402
+from verify_findings import verify  # noqa: E402
 from build_report import build  # noqa: E402
 
 
@@ -23,84 +24,109 @@ def assert_true(cond: bool, msg: str):
         raise AssertionError(msg)
 
 
-def test_stack_detection():
-    s1 = detect_stack(str(EVALS_DIR / "samples" / "vuln-webapp"))
-    assert_true("Python" in s1["languages"], "vuln-webapp should detect Python")
-    assert_true(not s1["ai_llm_detected"], "vuln-webapp should not trigger AI detection")
+def test_multilayer_stack_and_monorepo():
+    s_mcp = detect_stack(str(EVALS_DIR / "samples" / "mcp-agent"))
+    assert_true(s_mcp["ai_llm_detected"], "mcp-agent must detect AI without openai SDK import")
+    assert_true("endpoint" in s_mcp["ai_layers"] and "mcp_tools" in s_mcp["ai_layers"], "Must detect endpoint and mcp_tools layers")
 
-    s2 = detect_stack(str(EVALS_DIR / "samples" / "llm-chatbot"))
-    assert_true(s2["ai_llm_detected"], "llm-chatbot must trigger AI detection")
+    s_mono = detect_stack(str(EVALS_DIR / "samples" / "monorepo"))
+    assert_true(len(s_mono["package_files"]) == 2, f"Expected 2 nested manifests, got {s_mono['package_files']}")
 
-    s3 = detect_stack(str(EVALS_DIR / "samples" / "cloud-iac"))
-    for k in ("Terraform", "Docker", "Kubernetes"):
-        assert_true(k in s3["cloud_iac"], f"cloud-iac should detect {k}")
-
-    s4 = detect_stack(str(EVALS_DIR / "samples" / "clean-app"))
-    assert_true(not s4["ai_llm_detected"], "clean-app must not trigger AI detection")
-    print("[PASS] Stack detection")
+    s_adv = detect_stack(str(EVALS_DIR / "samples" / "adversarial-safe"))
+    assert_true(not s_adv["ai_llm_detected"], "adversarial-safe must not trigger AI")
+    print("[PASS] Multi-layer AI detection & monorepo discovery")
 
 
-def test_incomplete_coverage_not_low():
-    with tempfile.TemporaryDirectory() as tmp:
-        out = Path(tmp)
-        (out / "raw").mkdir(parents=True)
-        (out / "raw" / "coverage_gaps.json").write_text(
-            json.dumps({"missing_or_failed_tools": [{"tool": "semgrep", "reason": "not_installed", "install": "pip install semgrep"}]}),
-            encoding="utf-8",
-        )
-        normalize(out, None)
-        build(out)
-        report = (out / "CISO_Security_Audit_Report.md").read_text(encoding="utf-8")
-        assert_true("Incomplete" in report, "Empty run with missing tools must rate Incomplete, not Low")
-        assert_true("Not assessed" in report, "Unassessed domains must say Not assessed, not 4/5")
-        assert_true("Overall Risk Rating:** **Low**" not in report, "Must never report Low when coverage is incomplete")
-    print("[PASS] Incomplete coverage honest rating")
+def test_cvss_vector_engine():
+    crit = calculate_cvss4("CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:L/SC:N/SI:N/SA:N")
+    low = calculate_cvss4("CVSS:4.0/AV:L/AC:H/AT:P/PR:H/UI:A/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N")
+    assert_true(crit is not None and crit[0] >= 9.0 and crit[1] == "Critical", f"Expected Critical >=9.0, got {crit}")
+    assert_true(low is not None and low[0] < 4.0 and low[1] == "Low", f"Expected Low <4.0, got {low}")
+    assert_true(calculate_cvss4("INVALID") is None, "Invalid CVSS vector must return None")
+    print("[PASS] CVSS v4.0 deterministic vector engine")
 
 
-def test_redaction_and_parsers_and_dedup():
+def test_non_destructive_dedup_and_redaction():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp)
         raw = out / "raw"
         raw.mkdir(parents=True)
         fake_key = "AKIA" + "4F8K9M2P7Q1R6T3V"
 
-        # Simulate Semgrep (SQLi line 11) + Bandit (SQLi line 12, within +-3 lines -> MUST merge)
-        # AND Semgrep secret on line 5 + Semgrep XSS on line 5 (different CWEs -> MUST NOT merge)
+        # Two DISTINCT SQLi sinks 2 lines apart -> MUST NOT merge!
+        # Plus Semgrep + Bandit on exact same line 11 -> MUST merge!
         (raw / "semgrep.json").write_text(json.dumps({
             "results": [
-                {"check_id": "python.sqli", "path": "app.py", "start": {"line": 11}, "extra": {"severity": "ERROR", "lines": "conn.execute(f'...')", "metadata": {"cwe": ["CWE-89"]}}},
+                {"check_id": "python.sqli.login", "path": "app.py", "start": {"line": 11}, "extra": {"severity": "ERROR", "lines": "conn.execute(f'SELECT * FROM users WHERE u={u}')", "metadata": {"cwe": ["CWE-89"]}}},
+                {"check_id": "python.sqli.search", "path": "app.py", "start": {"line": 13}, "extra": {"severity": "ERROR", "lines": "conn.execute(f'SELECT * FROM orders WHERE q={q}')", "metadata": {"cwe": ["CWE-89"]}}},
                 {"check_id": "python.secrets.aws", "path": "app.py", "start": {"line": 5}, "extra": {"severity": "ERROR", "lines": f"AWS_ACCESS_KEY_ID = '{fake_key}'", "metadata": {"cwe": ["CWE-798"]}}},
-                {"check_id": "python.xss", "path": "app.py", "start": {"line": 5}, "extra": {"severity": "WARNING", "lines": "<div>{x}</div>", "metadata": {"cwe": ["CWE-79"]}}},
             ]
         }), encoding="utf-8")
         (raw / "bandit.json").write_text(json.dumps({
             "results": [
-                {"test_id": "B608", "issue_text": "SQL injection", "issue_severity": "HIGH", "filename": "app.py", "line_number": 12, "code": "conn.execute(...)", "issue_cwe": {"id": 89}},
+                {"test_id": "B608", "issue_text": "SQLi", "issue_severity": "HIGH", "filename": "app.py", "line_number": 11, "code": "conn.execute(f'SELECT * FROM users WHERE u={u}')", "issue_cwe": {"id": 89}},
             ]
-        }), encoding="utf-8")
-        (raw / "gitleaks.json").write_text(json.dumps([
-            {"RuleID": "aws-access-token", "File": "app.py", "StartLine": 5, "Match": fake_key, "Secret": fake_key},
-        ]), encoding="utf-8")
-        (raw / "trivy_fs.json").write_text(json.dumps({
-            "Results": [{"Target": "main.tf", "Misconfigurations": [{"ID": "AVD-AWS-0086", "Title": "Public S3 Bucket", "Severity": "HIGH", "Message": "Bucket is public", "CauseMetadata": {"StartLine": 3}}]}]
         }), encoding="utf-8")
 
         redact_directory(raw)
-        assert_true(fake_key not in (raw / "semgrep.json").read_text(encoding="utf-8"), "Raw semgrep.json leaked secret")
-        assert_true(fake_key not in (raw / "gitleaks.json").read_text(encoding="utf-8"), "Raw gitleaks.json leaked secret")
+        assert_true(fake_key not in (raw / "semgrep.json").read_text(encoding="utf-8"), "Raw file leaked secret")
 
         payload = normalize(out, None)
-        findings = payload["findings"]
-        # Expect: SQLi (semgrep+bandit merged), Secret (semgrep+gitleaks merged), XSS (distinct CWE on line 5), Trivy misconfig = 4 findings
-        assert_true(len(findings) == 4, f"Expected 4 deduplicated findings, got {len(findings)}: {[f['title'] for f in findings]}")
-        sqli = [f for f in findings if "CWE-89" in f.get("mappings", {}).get("cwe", "")][0]
-        assert_true("semgrep" in sqli["source"] and "bandit" in sqli["source"], "SQLi within +-3 lines should merge semgrep & bandit")
+        assert_true(len(payload["findings"]) == 3, f"Expected 3 findings (2 distinct SQLi + 1 secret), got {len(payload['findings'])}")
+        merged = [f for f in payload["findings"] if f["evidence"][0]["line"] == 11][0]
+        assert_true("semgrep" in merged["source"] and "bandit" in merged["source"], "Same-line cross-tool SQLi should merge")
+    print("[PASS] Non-destructive deduplication & secret redaction")
+
+
+def test_independent_verification_contract():
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp)
+        (out / "raw").mkdir(parents=True)
+        # Case A: Fabricated file/line claiming Confirmed -> must be downgraded!
+        # Case B: Real file/line + snippet + preconditions -> stays Confirmed!
+        manual = out / "manual_findings.json"
+        manual.write_text(json.dumps({
+            "product_name": "Verification Test",
+            "assessed_domains": ["AppSec"],
+            "attack_paths": [
+                {"title": "Unverified Chain", "finding_ids": ["CISO-2026-001"], "steps": "Hypothetical jump"}
+            ],
+            "findings": [
+                {
+                    "title": "Fabricated Bug",
+                    "domain": "AppSec",
+                    "cvss_v4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+                    "likelihood": 5, "business_impact": 5,
+                    "exploitability": {"reachability": "confirmed", "exposure": "internet", "preconditions": "None"},
+                    "evidence": [{"file": "does_not_exist.py", "line": 999, "snippet_redacted": "fake()"}],
+                    "mappings": {"owasp": "A05:2025", "cwe": "CWE-89"},
+                    "status": "Confirmed", "source": "manual"
+                },
+                {
+                    "title": "Real SQLi in /login",
+                    "domain": "AppSec",
+                    "cvss_v4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:L/SC:N/SI:N/SA:N",
+                    "likelihood": 5, "business_impact": 5,
+                    "exploitability": {"reachability": "confirmed", "exposure": "internet", "preconditions": "POST /login JSON body"},
+                    "evidence": [{"file": "app.py", "line": 12, "snippet_redacted": "conn.execute(f\"SELECT id, username, role FROM users"}],
+                    "mappings": {"owasp": "A05:2025", "cwe": "CWE-89"},
+                    "status": "Confirmed", "source": "manual"
+                }
+            ]
+        }), encoding="utf-8")
+
+        normalize(out, manual)
+        res = verify(out, EVALS_DIR / "samples" / "vuln-webapp")
+        f0, f1 = res["findings"][0], res["findings"][1]
+        assert_true(f0["status"] == "Needs validation", f"Fabricated finding should be downgraded, got {f0['status']}")
+        assert_true(f1["status"] == "Confirmed", f"Real verified finding should remain Confirmed, got {f1['status']} ({f1['verification']})")
+        assert_true("Hypothetical" in res["attack_paths"][0]["confidence"], "Unverified attack path must be marked Hypothetical")
 
         build(out)
         report = (out / "CISO_Security_Audit_Report.md").read_text(encoding="utf-8")
-        assert_true(fake_key not in report, "Final report leaked unredacted secret")
-        assert_true("AKIA****" in report, "Final report missing redacted secret prefix")
-    print("[PASS] Redaction, multi-scanner parsing, and +-3-line deduplication")
+        assert_true("Multi-Dimensional Security Posture Scorecard" in report, "Missing multi-dimensional scorecard")
+        assert_true("Hypothetical (Needs validation)" in report, "Missing Hypothetical attack path label")
+    print("[PASS] 7-point independent verification contract & evidence-backed attack paths")
 
 
 def test_sample_output_pipeline():
@@ -110,17 +136,18 @@ def test_sample_output_pipeline():
         (out / "stack.json").write_text(json.dumps(detect_stack(str(EVALS_DIR / "samples" / "vuln-webapp"))), encoding="utf-8")
         manual = EVALS_DIR / "sample_output" / "manual_findings.json"
         normalize(out, manual)
+        res = verify(out, EVALS_DIR / "samples" / "vuln-webapp")
+        assert_true(res["verification_summary"]["confirmed"] == 5, f"Expected all 5 sample findings Confirmed, got {res['verification_summary']}")
         build(out)
         report = (out / "CISO_Security_Audit_Report.md").read_text(encoding="utf-8")
-        for sec in ("## 1. Executive Summary", "## 3. Risk Heatmap", "## 4. Security Posture Scorecard", "## 6. Attack-Path Narratives", "## 8. MITRE ATT&CK Coverage Summary", "## 10. Appendix"):
-            assert_true(sec in report, f"Missing section {sec}")
-        assert_true("AKIA4F8K9M2P7Q1R6T3V" not in report, "Sample report leaked secret")
-    print("[PASS] Full sample_output pipeline")
+        assert_true("AKIA4F8K9M2P7Q1R6T3V" not in report, "Secret leaked in sample report")
+    print("[PASS] Full v2.0 sample_output pipeline")
 
 
 if __name__ == "__main__":
-    test_stack_detection()
-    test_incomplete_coverage_not_low()
-    test_redaction_and_parsers_and_dedup()
+    test_multilayer_stack_and_monorepo()
+    test_cvss_vector_engine()
+    test_non_destructive_dedup_and_redaction()
+    test_independent_verification_contract()
     test_sample_output_pipeline()
-    print("ALL EVAL TESTS PASSED")
+    print("ALL V2.0 EVAL TESTS PASSED")

@@ -1,0 +1,88 @@
+{
+  "version": "2.0.0",
+  "last_verified": "2026-12-10",
+  "cwe_mappings": {
+    "CWE-89": {
+      "name": "SQL Injection",
+      "owasp_web": {"id": "A05:2025", "edition": "2025", "confidence": "High", "rationale": "Direct injection class under A05:2025 Injection."},
+      "mitre_attack": {"id": "T1190", "edition": "v16", "tactic": "Initial Access (TA0001)", "applicability": "When sink is reachable over network/public API."},
+      "nist_csf": {"id": "PR.DS", "edition": "2.0"},
+      "iso27001": {"id": "A.8.28", "edition": "2022"}
+    },
+    "CWE-79": {
+      "name": "Cross-site Scripting (XSS)",
+      "owasp_web": {"id": "A05:2025", "edition": "2025", "confidence": "High", "rationale": "Output injection in browser context."},
+      "mitre_attack": {"id": "T1059.007", "edition": "v16", "tactic": "Execution (TA0002)", "applicability": "Client-side JavaScript execution."},
+      "nist_csf": {"id": "PR.DS", "edition": "2.0"},
+      "iso27001": {"id": "A.8.28", "edition": "2022"}
+    },
+    "CWE-78": {
+      "name": "OS Command Injection",
+      "owasp_web": {"id": "A05:2025", "edition": "2025", "confidence": "High", "rationale": "Command injection under A05:2025."},
+      "mitre_attack": {"id": "T1059", "edition": "v16", "tactic": "Execution (TA0002)", "applicability": "Shell or OS command sink reachable by untrusted input."},
+      "nist_csf": {"id": "PR.DS", "edition": "2.0"},
+      "iso27001": {"id": "A.8.28", "edition": "2022"}
+    },
+    "CWE-639": {
+      "name": "Authorization Bypass Through User-Controlled Key (IDOR)",
+      "owasp_web": {"id": "A01:2025", "edition": "2025", "confidence": "High", "rationale": "Object-level authorization failure."},
+      "mitre_attack": {"id": "T1078", "edition": "v16", "tactic": "Initial Access / Persistence (TA0001/TA0003)", "applicability": "When authenticated/unauthenticated user accesses another tenant/user object."},
+      "nist_csf": {"id": "PR.AA", "edition": "2.0"},
+      "iso27001": {"id": "A.8.3", "edition": "2022"}
+    },
+    "CWE-287": {
+      "name": "Improper Authentication",
+      "owasp_web": {"id": "A07:2025", "edition": "2025", "confidence": "High", "rationale": "Authentication mechanism bypass or weakness."},
+      "mitre_attack": {"id": "T1078", "edition": "v16", "tactic": "Initial Access (TA0001)", "applicability": "Auth boundary weakness."},
+      "nist_csf": {"id": "PR.AA", "edition": "2.0"},
+      "iso27001": {"id": "A.8.5", "edition": "2022"}
+    },
+    "CWE-798": {
+      "name": "Use of Hard-coded Credentials",
+      "owasp_web": {"id": "A07:2025", "edition": "2025", "confidence": "High", "rationale": "Hardcoded credentials/secrets in source."},
+      "mitre_attack": {"id": "T1552.001", "edition": "v16", "tactic": "Credential Access (TA0006)", "applicability": "Valid only if credential is active and non-placeholder."},
+      "nist_csf": {"id": "PR.DS", "edition": "2.0"},
+      "iso27001": {"id": "A.8.12", "edition": "2022"}
+    },
+    "CWE-1395": {
+      "name": "Dependency on Vulnerable Third-Party Component",
+      "owasp_web": {"id": "A03:2025", "edition": "2025", "confidence": "Medium", "rationale": "Software Supply Chain Failures; confirm reachability of vulnerable function."},
+      "mitre_attack": {"id": "T1195.001", "edition": "v16", "tactic": "Initial Access (TA0001)", "applicability": "Applies when vulnerable symbol is reachable."},
+      "nist_csf": {"id": "ID.SC", "edition": "2.0"},
+      "iso27001": {"id": "A.8.8", "edition": "2022"}
+    },
+    "CWE-770": {
+      "name": "Allocation of Resources Without Limits or Throttling",
+      "owasp_web": {"id": "A06:2025", "edition": "2025", "confidence": "Medium", "rationale": "Missing rate limiting / unbounded consumption."},
+      "mitre_attack": {"id": "T1499", "edition": "v16", "tactic": "Impact (TA0040)", "applicability": "Public endpoint without edge or app throttling."},
+      "nist_csf": {"id": "PR.IR", "edition": "2.0"},
+      "iso27001": {"id": "A.8.6", "edition": "2022"}
+    },
+    "CWE-284": {
+      "name": "Improper Access Control",
+      "owasp_web": {"id": "A01:2025", "edition": "2025", "confidence": "High", "rationale": "Access control gap across cloud, IAM, API, or RAG."},
+      "mitre_attack": {"id": "T1078", "edition": "v16", "tactic": "Initial Access / Privilege Escalation (TA0001/TA0004)", "applicability": "Missing IAM/RBAC/ACL boundary."},
+      "nist_csf": {"id": "PR.AA", "edition": "2.0"},
+      "iso27001": {"id": "A.8.2", "edition": "2022"}
+    },
+    "CWE-77": {
+      "name": "Prompt / Command Injection",
+      "owasp_llm": {"id": "LLM01:2025", "edition": "2025", "confidence": "High", "rationale": "Untrusted text concatenated into system/developer prompt."},
+      "mitre_atlas": {"id": "AML.T0051", "edition": "2025", "tactic": "Execution", "applicability": "LLM prompt boundary crossed by untrusted input."},
+      "nist_csf": {"id": "PR.DS", "edition": "2.0"},
+      "iso27001": {"id": "A.8.28", "edition": "2022"}
+    },
+    "CWE-200": {
+      "name": "Exposure of Sensitive Information",
+      "owasp_llm": {"id": "LLM07:2025", "edition": "2025", "confidence": "Medium", "rationale": "System prompt or internal data leakage."},
+      "mitre_atlas": {"id": "AML.T0024", "edition": "2025", "tactic": "Exfiltration", "applicability": "Secrets or internal rules inside LLM prompt."},
+      "nist_csf": {"id": "PR.DS", "edition": "2.0"},
+      "iso27001": {"id": "A.8.11", "edition": "2022"}
+    }
+  },
+  "valid_prefixes": {
+    "owasp": ["A01:2025", "A02:2025", "A03:2025", "A04:2025", "A05:2025", "A06:2025", "A07:2025", "A08:2025", "A09:2025", "A10:2025", "API", "LLM01:2025", "LLM02:2025", "LLM03:2025", "LLM04:2025", "LLM05:2025", "LLM06:2025", "LLM07:2025", "LLM08:2025", "LLM09:2025", "LLM10:2025"],
+    "nist_csf": ["GV.", "ID.", "PR.", "DE.", "RS.", "RC."],
+    "iso27001": ["A.5.", "A.6.", "A.7.", "A.8."]
+  }
+}

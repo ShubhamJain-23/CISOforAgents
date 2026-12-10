@@ -1,65 +1,46 @@
-# Phase 4: AI / LLM Security (OWASP Top 10 for LLM Applications 2025 & MITRE ATLAS)
+# Phase 4: AI, LLM, RAG, MCP & Multi-Agent Security (OWASP LLM Top 10:2025 & MITRE ATLAS)
 
-Load this reference **only** when the target uses or builds AI/LLM features. Assess against **OWASP Top 10 for LLM Applications 2025** and **MITRE ATLAS**.
+Load this reference **only** when `detect_stack.py` (`ai_llm_detected`) or manual review identifies AI/LLM, RAG, MCP, or agentic features.
 
 ## 1. Prompt Injection (LLM01:2025)
-- **What to look for:** Untrusted user input, web-scraped content, emails, or RAG documents concatenated directly into system/developer prompts without delimiters or isolation.
-- **Problem patterns:**
-  - `prompt = f"You are a helpful assistant. Summarize this document: {user_doc}"`
-  - Indirect injection: RAG retrieving external/user-submitted docs and passing them verbatim into system instructions.
-- **What good looks like:** Strict separation of system instructions and untrusted data, privilege separation so untrusted text cannot trigger privileged tools, input/output guardrails.
-- **Mappings:** OWASP `LLM01:2025`, MITRE ATLAS `AML.T0051`.
+- **What to look for:** Untrusted user input, scraped web content, emails, or RAG chunks concatenated directly into system/developer prompts without isolation.
+- **What good looks like:** Strict instruction/data separation, untrusted inputs cannot trigger privileged tools, deterministic input/output policy enforcement.
+- **Mappings:** OWASP `LLM01:2025`, CWE-77, MITRE ATLAS `AML.T0051`.
 
 ## 2. Sensitive Information Disclosure (LLM02:2025)
-- **What to look for:** PII, secrets, or proprietary data leaked in LLM responses, training/fine-tuning sets, or logged verbatim in prompt/completion telemetry.
-- **Problem patterns:**
-  - `logger.info(f"LLM prompt: {full_prompt}")` containing user PII, API keys, or session tokens.
-- **What good looks like:** PII redaction/scrubbing before sending to external LLM APIs and before logging; output filtering.
-- **Mappings:** OWASP `LLM02:2025`, ISO 27001 `A.8.11`.
+- **What to look for:** PII, credentials, or internal metadata leaked in completions, fine-tuning data, or telemetry logs (`logger.info(full_prompt)`).
+- **What good looks like:** PII/secret redaction before external LLM API calls and before logging; output DLP checks.
 
 ## 3. Supply Chain (LLM03:2025)
-- **What to look for:** Loading untrusted model weights via `pickle` / `torch.load()` without `weights_only=True` or `safetensors`; unverified third-party adapters, datasets, or MCP/tool plugins.
-- **What good looks like:** Use `safetensors`, verify model/dataset provenance and SHA-256 checksums, pin model versions.
-- **Mappings:** OWASP `LLM03:2025`, CWE-502, MITRE ATLAS `AML.T0010`.
+- **What to look for:** Untrusted model weights (`pickle` / `torch.load()` without `weights_only=True`), unverified HuggingFace adapters, third-party MCP servers or plugins loaded without pinning/checksums.
+- **What good looks like:** Use `safetensors`, pin model/MCP server versions and digests, audit third-party tool schemas.
 
 ## 4. Data and Model Poisoning (LLM04:2025)
-- **What to look for:** Unvalidated user feedback, public web scrapes, or unauthenticated uploads feeding directly into fine-tuning or RAG knowledge bases.
-- **What good looks like:** Data provenance validation, anomaly filtering, and human moderation before ingestion into training/RAG corpora.
-- **Mappings:** OWASP `LLM04:2025`, MITRE ATLAS `AML.T0020`.
+- **What to look for:** Unvalidated user feedback or public scrapes ingested directly into fine-tuning or RAG corpora.
+- **What good looks like:** Provenance tracking, ingestion access control, anomaly filtering.
 
 ## 5. Improper Output Handling (LLM05:2025)
-- **What to look for:** LLM output passed directly into SQL queries, shell commands, `eval()`, HTML/DOM (`innerHTML`), or downstream APIs without validation or sanitization.
-- **Problem patterns:**
-  - `cursor.execute(llm_response)` or `subprocess.run(llm_cmd, shell=True)`
-  - Rendering LLM markdown/HTML directly in browser without DOMPurify.
-- **What good looks like:** Treat LLM output as untrusted input; use parameterized queries, strict JSON schema validation, and HTML sanitization.
-- **Mappings:** OWASP `LLM05:2025`, CWE-89, CWE-79, CWE-78.
+- **What to look for:** LLM output passed directly into SQL (`conn.execute(output)`), OS shell (`subprocess(..., shell=True)`), `eval()`, or browser HTML (`innerHTML` / `dangerouslySetInnerHTML`).
+- **What good looks like:** Treat all LLM outputs as untrusted; enforce parameterized queries, strict JSON schema validation, and HTML escaping/DOMPurify.
 
-## 6. Excessive Agency (LLM06:2025)
-- **What to look for:** LLM agents granted broad tool permissions (`delete_user`, `execute_sql`, `send_email`, `transfer_funds`, `shell_exec`) without scoping, least privilege, or human-in-the-loop (HITL) approval.
-- **What good looks like:** Read-only tools by default, least-privilege scoped tokens, explicit HITL confirmation for state-changing or irreversible actions.
-- **Mappings:** OWASP `LLM06:2025`, NIST CSF `PR.AA`.
+## 6. Excessive Agency & MCP Tool Permissions (LLM06:2025)
+- **What to look for:** Agents or MCP servers exposing destructive/write tools (`execute_sql`, `delete_user`, `shell_exec`, `transfer_funds`, unrestricted filesystem/HTTP tools) without least privilege or human-in-the-loop (HITL) approval.
+- **MCP-specific checks:**
+  - Unauthenticated local/remote MCP transports, overly broad filesystem roots (`/`), wildcard OAuth scopes, tool-description prompt injection (poisoned MCP tool metadata).
+- **What good looks like:** Read-only tools by default, scoped per-user/per-tenant OAuth tokens, explicit HITL confirmation for state-changing actions, pinned/trusted MCP servers.
 
 ## 7. System Prompt Leakage (LLM07:2025)
-- **What to look for:** Secrets, API keys, internal database schemas, authorization rules, or confidential business logic embedded inside system prompts (which attackers can extract via prompt-extraction attacks).
-- **What good looks like:** Never place secrets or security enforcement inside system prompts; enforce authorization and secret isolation in deterministic backend code.
-- **Mappings:** OWASP `LLM07:2025`, CWE-200.
+- **What to look for:** API keys, database schemas, or authorization logic embedded inside system prompts.
+- **What good looks like:** Zero secrets or security boundaries inside system prompts; enforce authz in deterministic backend code.
 
-## 8. Vector and Embedding Weaknesses (LLM08:2025)
-- **What to look for:** Multi-tenant vector databases (Pinecone, Chroma, pgvector, Weaviate) queried without tenant/user ACL filters, allowing cross-tenant data leakage via semantic search, or unauthenticated embedding ingestion.
-- **Problem patterns:**
-  - `vector_db.similarity_search(query, k=5)` without `filter={"tenant_id": current_user.tenant_id}`.
-- **What good looks like:** Mandatory metadata/ACL filtering enforced at query time, access-controlled ingestion, and tenant isolation.
-- **Mappings:** OWASP `LLM08:2025`, CWE-284.
+## 8. Vector, RAG & Memory Weaknesses (LLM08:2025)
+- **What to look for:** Multi-tenant vector stores (Pinecone, Chroma, pgvector, Weaviate) or persistent agent memory queried without mandatory `tenant_id` / user ACL filters; cross-session memory poisoning.
+- **What good looks like:** Mandatory metadata/ACL filters enforced at the DB query layer, isolated per-tenant namespaces, and signed/validated memory writes.
 
-## 9. Misinformation (LLM09:2025)
-- **What to look for:** High-stakes domains (medical, legal, financial, security decisions) relying on ungrounded LLM outputs without citations, deterministic verification, or disclaimers.
-- **Mappings:** OWASP `LLM09:2025`.
+## 9. Multi-Agent Trust & Delegation
+- **What to look for:** Orchestrator agents blindly trusting subagent responses as system instructions, forwarding full parent credentials to untrusted subagents, or unguarded inter-agent message queues.
+- **What good looks like:** Least-privilege credential scoping per subagent, structured schema validation on inter-agent messages, and explicit trust boundaries between agents.
 
-## 10. Unbounded Consumption (LLM10:2025)
-- **What to look for:** Missing `max_tokens`, missing per-user/IP rate limits, unbounded agent loops, or missing spend caps enabling denial-of-wallet / resource exhaustion.
-- **What good looks like:** Hard token budgets, iteration limits on agent loops, rate limiting, and billing alerts/hard caps.
-- **Mappings:** OWASP `LLM10:2025`, CWE-400.
-
-## 11. Organizational AI Threats & Defensive AI
-- Note exposure to AI-assisted phishing and voice/video deepfakes targeting finance/IT, plus opportunities to use AI defensively (alert triage, log summarization, automated PR security review).
+## 10. Misinformation (LLM09:2025) & Unbounded Consumption (LLM10:2025)
+- **What to look for:** Missing `max_tokens`, missing per-user/IP rate limits, unbounded agent retry loops, or missing spend caps enabling denial-of-wallet.
+- **What good looks like:** Hard token budgets, max loop/step ceilings, rate limits, and spend alerts/caps.

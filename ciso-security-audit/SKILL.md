@@ -1,120 +1,71 @@
 ---
 name: ciso-security-audit
-version: 1.1.0
-description: Perform a CISO-level cybersecurity audit of a codebase, application, cloud setup, or AI/LLM feature, producing a prioritized risk report mapped to OWASP, MITRE ATT&CK, NIST CSF 2.0 and ISO 27001. Use this skill whenever the user asks for a security audit, security review, threat model, vulnerability assessment, pentest-readiness check, compliance gap analysis, SOC 2 / ISO prep, AI or prompt-injection risk review, or asks "is this secure?", even if they don't say "audit".
+version: 2.0.0
+description: Perform a CISO-level cybersecurity audit of a codebase, application, cloud setup, or AI/LLM/MCP agent feature, producing an independently verified, evidence-backed risk report mapped to OWASP, MITRE ATT&CK/ATLAS, NIST CSF 2.0, and ISO 27001. Use this skill whenever the user asks for a security audit, security review, threat model, vulnerability assessment, pentest-readiness check, compliance gap analysis, SOC 2 / ISO prep, AI/MCP/RAG prompt-injection risk review, or asks "is this secure?", even if they don't say "audit".
 ---
 
-# CISO Security Audit
+# CISO Security Audit Orchestrator (v2.0.0)
 
-Perform a comprehensive, evidence-backed cybersecurity audit from the perspective of an organization's Chief Information Security Officer (CISO). Produce findings prioritized by business risk, mapped to recognized frameworks, and readable by both engineers and the board.
+Operate as a modular CISO security audit orchestrator separating **Discovery**, **Independent Verification**, **Risk & Compliance Scoring**, **Remediation/Retest**, and **Board Reporting**.
 
 ## Operating Principles
 
-1. **Authorized scope only.** Before any active check, confirm what is in scope: repo paths, environments, domains, cloud accounts. Default to static, read-only analysis. Never run active tests against production or any third-party system without explicit written confirmation from the user.
-2. **Non-destructive.** No exploitation that modifies data, no DoS or load testing, no credential brute-forcing, no social-engineering actions against real people. Red-team work means *identifying and demonstrating* weaknesses safely (e.g., showing a vulnerable code path and a benign proof like a harmless payload in a local test), not weaponizing them.
-3. **Protect secrets.** When secrets are found, redact them in all output (show first 4 chars + type + `file:line`, e.g., `AKIA**** (AWS Access Key) at config.py:12`). Never write unredacted secrets to reports or logs, and never transmit them anywhere.
-4. **Evidence over opinion.** Every finding must cite `file:line`, config key, command output, or a reasoned code path. Mark anything unverified as `Needs validation`.
-5. **Business framing.** Every finding states its impact in business terms (data breach, downtime, regulatory fine, reputational damage), not just technical terms.
-6. **No false confidence.** Clearly state what was NOT covered (e.g., missing scanners, unassessed domains, no runtime testing). Never report "Low risk" or "4/5" when coverage is incomplete.
+1. **Authorized scope & explicit assessment modes.** Confirm authorized paths, environments, and domains first. Explicitly declare which assessment modes were executed (`Static`, `Dynamic`, `Infrastructure`, `AI Security`, `Governance`) — never imply unperformed runtime or cloud-console checks ran.
+2. **Non-destructive.** No data modification, DoS/load testing, credential brute-forcing, or real-target exploitation.
+3. **Protect secrets.** Redact all secrets immediately (`AKIA**** (AWS Access Key) at file:line`) via `scripts/redact.py`. Never write unredacted secrets to disk or reports.
+4. **Evidence verification over LLM claims.** Every finding must satisfy the 7-point verification contract (`scripts/verify_findings.py`): valid file, valid line, matching snippet, preconditions, reachability, CVSS v4.0 vector, and registry-validated mappings. Only findings passing full verification earn `Confirmed`.
+5. **Separated risk dimensions.** Never derive CVSS from a 5×5 business matrix or treat clean static scans as 4/5 security maturity.
+6. **Evidence-backed attack paths only.** Never manufacture attack chains from isolated findings; any unverified edge must be marked `Hypothetical (Needs validation)`.
 
 ## Paths & Output Hygiene
 
-- Always resolve `<skill_dir>` to the directory containing this `SKILL.md` and invoke scripts via `<skill_dir>/scripts/...` (never assume `cwd` is the skill folder).
-- Always write audit artifacts to an explicit `--out-dir <out_dir>` **outside** the target repository (e.g., `/tmp/ciso-audit-<repo>` or `<workspace>/audit-output`, protected by `.gitignore`). Never leave raw scanner files inside a target git working tree.
+- Always resolve `<skill_dir>` to the directory containing this `SKILL.md` and run `<skill_dir>/scripts/...`.
+- Always pass `--out-dir <out_dir>` **outside** the target repository (auto-protected with `.gitignore`).
 
-## Reference Loading Guide
+## Reference Loading Guide (On-Demand)
 
-Load reference files **on demand** to keep context focused:
-- `references/01-threats-attack-vectors.md` — Phase 2 (phishing, ransomware, malware, DDoS, zero-day readiness).
+- `references/01-threats-attack-vectors.md` — Phase 2 (Phishing, Ransomware, Malware, DDoS, Zero-Day).
 - `references/02-appsec-owasp.md` — Phase 3 (OWASP Top 10:2025 & API Top 10:2023).
-- `references/03-ai-llm-security.md` — **Phase 4 ONLY if `detect_stack.py` or manual inspection detects AI/LLM usage** (OWASP LLM Top 10:2025 & MITRE ATLAS).
-- `references/04-blue-team-detection-ir.md` — Phase 5 (logging, SIEM, detection, IR posture).
-- `references/05-red-team-assessment.md` — Phase 6 (attack-surface enumeration, attack-path chaining, pentest scoping).
-- `references/06-cloud-container-iac.md` — **Phase 7 ONLY if cloud, container, Kubernetes, or IaC files are present**.
-- `references/07-grc-compliance.md` — Phase 9 (GRC policies, NIST CSF 2.0, ISO 27001:2022, SOC 2, GDPR/DPDP/PCI/HIPAA/EU AI Act).
-- `references/08-supply-chain-secrets.md` — Phase 8 (dependency CVEs, CI/CD, SBOM, secrets).
-- `references/severity-and-risk-model.md` — Phase 10 (CVSS v4.0, 5x5 matrix, domain scoring, deduplication).
+- `references/03-ai-llm-security.md` — **Phase 4 ONLY if `detect_stack.py` (`ai_llm_detected`) or manual review finds AI/LLM/MCP/RAG/Agent usage** (OWASP LLM Top 10:2025, MCP/Agent security, MITRE ATLAS).
+- `references/04-blue-team-detection-ir.md` — Phase 5 (Logging, SIEM, IR, MITRE ATT&CK).
+- `references/05-red-team-assessment.md` — Phase 6 (Attack surface, evidence-backed chains, pentest scope).
+- `references/06-cloud-container-iac.md` — **Phase 7 ONLY if cloud, container, k8s, or IaC files exist**.
+- `references/07-grc-compliance.md` — Phase 9 (GRC, NIST CSF 2.0, ISO 27001:2022, SOC 2, GDPR/DPDP/PCI/HIPAA/EU AI Act).
+- `references/08-supply-chain-secrets.md` — Phase 8 (Dependencies, CI/CD, SBOM, secrets).
+- `references/severity-and-risk-model.md` — Phase 10 (CVSS v4.0 vectors, Exploitability, Business Risk, Verification Contract, Multi-Dimensional Scorecard).
 
-## Audit Workflow
+## Audit & Remediation Lifecycle
 
-### Phase 0 — Scoping & Context
-1. Confirm authorized scope (paths, environments, domains). If the user asks to test or attack a live/production system without explicit written authorization, **stop**, ask for written confirmation of scope, and default to static, read-only analysis.
-2. Ask or infer from the repository: product type, data handled (PII, payment, health, IP), deployment model, user base, applicable regulations, and risk appetite.
-3. Run stack fingerprinting (save output to `<out_dir>/stack.json`):
+### Phase 0 — Scoping, Modes & Automated Discovery
+1. Confirm scope and authorized **Assessment Modes** (`Static`, `Dynamic`, `Infrastructure`, `AI Security`, `Governance`). If asked to attack live production without written authorization, stop and default to `Static` read-only analysis.
+2. Run multi-layer stack fingerprinting:
    `python3 "<skill_dir>/scripts/detect_stack.py" "<target_path>" --out-dir "<out_dir>"`
-4. Run available static scanners:
+3. Run monorepo-aware, shell-safe static scanners:
    `bash "<skill_dir>/scripts/run_scanners.sh" "<target_path>" --out-dir "<out_dir>"`
-   Missing or failed tools are skipped gracefully, logged with stderr/exit code, and flagged under **Coverage gaps**.
 
-### Phase 1 — Asset Inventory & Threat Model
-- Build an inventory: services, entry points (APIs, web routes, queues, webhooks, CLI), data stores, third-party integrations, AI/LLM components, secrets, and trust boundaries.
-- Produce a concise data-flow description and a **STRIDE** threat model per trust boundary, plus likely threat actors.
+### Phases 1–9 — Specialist Discovery (Manual Analysis)
+Execute applicable specialist phases (loading references on demand) and inspect code/configs directly:
+- **Phase 1 (Asset & Threat Model):** Services, entry points, data stores, trust boundaries, STRIDE, threat actors.
+- **Phase 2 (Threats):** Phishing/MFA/SPF-DKIM-DMARC, ransomware backups, malware uploads, DDoS limits, zero-day readiness.
+- **Phase 3 (AppSec):** OWASP Top 10:2025 & API Top 10:2023 code review.
+- **Phase 4 (AI / Agent / MCP Security — Conditional):** OWASP LLM Top 10:2025, MCP server permissions, tool-call least privilege, RAG/memory isolation, multi-agent delegation, unbounded consumption.
+- **Phase 5 (Blue Team):** Audit logs, SIEM alerts, IR playbooks, containment levers.
+- **Phase 6 (Red Team):** Static attack-surface enumeration and **evidence-backed** attack-path edges (only link findings with explicit preconditions and trust boundaries).
+- **Phase 7 (Cloud / Containers / IaC — Conditional):** IAM, storage, network, containers, k8s RBAC/NetworkPolicy, shared responsibility.
+- **Phase 8 (Supply Chain & Secrets):** Lockfiles, monorepo deps, `.github/workflows`, SBOM, redacted secrets.
+- **Phase 9 (GRC):** Access reviews, SDLC, BCP/DR, compliance mappings.
 
-### Phase 2 — Threats & Attack Vectors
-Load `references/01-threats-attack-vectors.md`. Assess phishing/MFA/email auth (SPF/DKIM/DMARC), ransomware/backup immutability, malware/file uploads, DDoS/rate limiting, and zero-day readiness.
+### MANDATORY Specialist Output — Persist `manual_findings.json`
+Write `<out_dir>/manual_findings.json` with `product_name`, `assessment_modes`, `assessed_domains`, `not_applicable_domains`, `key_strengths`, explicit edge-based `attack_paths`, and `findings` (each including `cvss_v4_vector`, `exploitability` with `reachability`/`exposure`/`preconditions`, `likelihood`, `business_impact`, `evidence[]`, `mappings`, and `status`).
 
-### Phase 3 — Web & Application Security
-Load `references/02-appsec-owasp.md`. Manually inspect code against OWASP Top 10:2025 & API Top 10:2023 (IDOR, SQLi/NoSQLi/CMDi/SSTI, XSS, auth/session, crypto, misconfig/headers/CORS, SSRF, deserialization, path traversal, XXE, exception handling).
-
-### Phase 4 — AI / LLM Security
-**Conditional:** Load `references/03-ai-llm-security.md` only if AI/LLM usage is detected. Assess against OWASP LLM Top 10:2025 (`LLM01`–`LLM10`) and MITRE ATLAS.
-
-### Phase 5 — Defensive Posture (Blue Team)
-Load `references/04-blue-team-detection-ir.md`. Evaluate logging/audit trails, SIEM/alerting, IR runbooks, containment levers, and map to MITRE ATT&CK.
-
-### Phase 6 — Offensive Assessment (Red Team)
-Load `references/05-red-team-assessment.md`. Within confirmed scope: enumerate attack surface, chain findings into realistic attack-path narratives, and scope future external pentests. Never generate live exploit code.
-
-### Phase 7 — Cloud, Containers & IaC
-**Conditional:** Load `references/06-cloud-container-iac.md` only if cloud/container/IaC files exist. Review IAM, storage, network, containers, Kubernetes, and include a **shared-responsibility breakdown**.
-
-### Phase 8 — Supply Chain & Secrets
-Load `references/08-supply-chain-secrets.md`. Review dependencies, lockfiles, CI/CD workflows (`.github/workflows`), SBOM, and hardcoded secrets (always redacted).
-
-### Phase 9 — Governance, Risk & Compliance (GRC)
-Load `references/07-grc-compliance.md`. Evaluate policies/SDLC/BCP-DR and map gaps to NIST CSF 2.0, ISO/IEC 27001:2022, SOC 2, and applicable regional/industry regulations.
-
-### MANDATORY Pre-Report Step — Persist Manual Findings & Assessment Scope
-Before running Phase 10, write `<out_dir>/manual_findings.json` capturing every finding from Phases 1–9, which domains were actually assessed, observed strengths, and real attack paths:
-
-```json
-{
-  "product_name": "Target App",
-  "assessed_domains": ["Threats", "AppSec", "BlueTeam", "RedTeam", "SupplyChain", "GRC"],
-  "not_applicable_domains": ["AI", "Cloud"],
-  "key_strengths": ["Parameterized SQL used in /orders endpoint"],
-  "attack_paths": [
-    {"title": "Unauthenticated SQLi to Full DB Exfiltration", "steps": "...", "finding_ids": ["..."]}
-  ],
-  "findings": [
-    {
-      "title": "SQL Injection in /login",
-      "domain": "AppSec",
-      "severity": "Critical",
-      "cvss_v4": "9.3",
-      "likelihood": 5,
-      "business_impact": 5,
-      "adjustment_rationale": "Unauthenticated internet-facing login endpoint with full DB read/write.",
-      "evidence": [{"file": "app.py", "line": 12, "snippet_redacted": "conn.execute(f\"SELECT ...\")"}],
-      "attack_scenario": "...",
-      "business_impact_statement": "...",
-      "remediation": "...",
-      "effort": "S",
-      "owner_suggestion": "Backend Engineering",
-      "mappings": {"owasp": "A05:2025", "cwe": "CWE-89", "mitre_attack": "T1190", "nist_csf": "PR.DS", "iso27001": "A.8.28"},
-      "status": "Confirmed",
-      "source": "manual"
-    }
-  ]
-}
-```
-
-### Phase 10 — Scoring, Normalization & Report
+### Phase 10 — Normalize, Independent Verification, Report & Retest
 Load `references/severity-and-risk-model.md`.
-1. Merge scanner outputs and manual findings (with automatic deduplication and secret redaction):
+1. **Normalize & Deduplicate:**
    `python3 "<skill_dir>/scripts/normalize_findings.py" --out-dir "<out_dir>" --manual "<out_dir>/manual_findings.json"`
-2. Review `<out_dir>/findings.json`: verify CVSS v4.0, `likelihood` (1–5), `business_impact` (1–5), `risk_score`, and `adjustment_rationale` on every Critical/High finding (update `findings.json` directly if any automated scanner finding needs business-context adjustment).
-3. Render the 10-section report and CSV risk register:
+2. **Independent Evidence Verification (Mandatory Gate):**
+   Run the verification engine to check file/line/snippet existence, CVSS vector validity, preconditions, framework mappings (`references/framework_mappings.json`), and attack-path edges:
+   `python3 "<skill_dir>/scripts/verify_findings.py" --out-dir "<out_dir>" --target "<target_path>"`
+   Any finding failing verification is automatically downgraded from `Confirmed` to `Needs validation`; unverified attack paths are marked `Hypothetical (Needs validation)`.
+3. **Render Report & Risk Register:**
    `python3 "<skill_dir>/scripts/build_report.py" --out-dir "<out_dir>"`
-4. Verify `<out_dir>/CISO_Security_Audit_Report.md` and `<out_dir>/risk_register.csv`: confirm all secrets are redacted, no boilerplate remains, and coverage gaps are honestly reflected in the headline risk rating and scorecard.
-5. (Optional) Run `python3 "<skill_dir>/scripts/check_updates.py"` periodically to verify framework currency (`references/framework_versions.json`).
+4. **Remediation & Retest Loop:** When fixes are applied (`Discover -> Verify -> Prioritize -> Remediate -> Retest`), re-run `run_scanners.sh` → `normalize_findings.py` → `verify_findings.py` → `build_report.py` and mark resolved findings `Verified Fixed`.

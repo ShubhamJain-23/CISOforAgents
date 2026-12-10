@@ -1,44 +1,28 @@
-# Severity & Risk Model
+# Severity, Verification & Risk Model (v2.0.0)
 
-## 1. Technical Severity (CVSS v4.0)
-Use CVSS v4.0 base metrics (Attack Vector, Attack Complexity, Privileges Required, User Interaction, Vulnerable/Subsequent System Impact) to establish the baseline technical severity (`Critical`, `High`, `Medium`, `Low`, `Info`).
+## 1. Three Separated Risk Dimensions
+Never derive CVSS from a 5×5 business matrix or treat scanner severity as business risk. Separate:
+1. **Technical Severity (CVSS v4.0 Vector + Score):** Every finding must include an explicit `cvss_v4_vector` (e.g., `CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:L/SC:N/SI:N/SA:N`) computed by `scripts/risk_engine.py`.
+2. **Exploitability:** Document `reachability` (`confirmed | partial | isolated | unverified`), `exposure` (`internet | api | internal | dev_only | unknown`), `preconditions`, and `compensating_controls`.
+3. **Business Risk (`likelihood × business_impact`):** Contextual 1–5 likelihood and 1–5 business impact factoring in asset criticality, data sensitivity, exposure, and compensating controls.
 
-## 2. Business-Risk Adjustment (5x5 Matrix)
-Adjust priority using `risk_score = likelihood (1-5) × business_impact (1-5)`:
-- **Likelihood (1–5):**
-  - `5` (Almost Certain): Internet-facing, unauthenticated, trivial exploit, no compensating controls.
-  - `4` (Likely): Internet-facing with auth, or known active exploitation in the wild.
-  - `3` (Possible): Requires specific conditions, insider access, or chained weaknesses.
-  - `2` (Unlikely): Mitigated by strong compensating controls (WAF, network isolation).
-  - `1` (Rare): Theoretical or requires physical/root access.
-- **Business Impact (1–5):**
-  - `5` (Catastrophic): Mass PII/payment/health breach, full prod outage, major regulatory fine.
-  - `4` (Major): Limited sensitive data breach, significant downtime, customer trust impact.
-  - `3` (Moderate): Internal data exposure, partial degradation.
-  - `2` (Minor): Low-sensitivity data, minimal operational impact.
-  - `1` (Negligible): Informational, no direct business impact.
+## 2. 7-Point Evidence Verification Contract (`scripts/verify_findings.py`)
+1. Referenced file exists in target repository.
+2. Referenced line number is within file bounds.
+3. Code snippet matches source context around that line.
+4. Exploitability `preconditions` and `reachability` are documented.
+5. `cvss_v4_vector` is syntactically valid and deterministically scored.
+6. Framework mappings validate against `references/framework_mappings.json`.
+7. Status enforcement (`Observed | Confirmed | Likely | Needs validation | False positive | Accepted risk`): a finding retains `Confirmed` **only** if checks 1–4 pass; otherwise it is downgraded to `Needs validation`.
 
-**Priority Bands:**
-- `20–25`: Critical (0–30 days / immediate)
-- `12–19`: High (0–30 days)
-- `6–11`: Medium (31–90 days)
-- `1–5`: Low / Info (90+ days / backlog)
+## 3. Multi-Dimensional Scorecard & Assessment Modes
+- **Explicit Assessment Modes:** Report `Static`, `Dynamic`, `Infrastructure`, `AI Security`, and `Governance` separately (`Performed`, `Partial`, `Not Performed`).
+- **Never collapse clean static scans into 4/5 maturity:** Report `Findings (C/H/M/L)`, `Assessment Coverage`, `Control Effectiveness` (`Not Verified (Static Only)` when clean without runtime verification), `Evidence Confidence`, and `Status` (`Incomplete` if neither manual nor scanner covered the domain).
 
-Document the `adjustment_rationale` for every **Critical** and **High** finding.
+## 4. Non-Destructive Finding Deduplication
+Deduplicate findings **only** when they share:
+1. Normalized file path,
+2. Same CWE or rule ID, AND
+3. Same exact line OR identical `sink_signature` within ±3 lines.
 
-## 3. Domain Scoring & Headline Rating Rules
-- **No false green:** Never score an unassessed domain `4/5` or `5/5`.
-  - `N/A`: Domain does not apply to target (e.g., `AI` when `ai_llm_detected` is false, `Cloud` when no IaC/containers exist).
-  - `Not assessed`: Domain applies, but neither automated scanners nor manual review assessed it.
-  - `1–5`: Assessed domain, scored from highest risk finding (Critical→1, High→2, Medium→3, Low→4, 0 findings after full assessment→5, or 4 if static-only without runtime/tools).
-- **Headline Overall Risk Rating:**
-  - If critical/high findings exist AND coverage is incomplete: `<Highest Severity> (Incomplete Coverage)`.
-  - If 0 findings (or only Medium/Low) AND key scanners failed/skipped or domains were not assessed: **`Incomplete (Insufficient Coverage)`**. Never claim `"Low Risk"` without coverage!
-
-## 4. Deduplication Rules
-Merge findings reported by multiple scanners or manual review when:
-1. They point to the **same normalized file path**,
-2. Their lines are within **±3 lines** of each other, AND
-3. They share the **same CWE or vulnerability category** (e.g., both are `CWE-89` / `sqli`, or both are `CWE-798` / `secrets`).
-
-Two *different* vulnerability categories on the same line (e.g., SQLi and Secret on line 10) must **never** be merged.
+Two distinct vulnerability sinks in the same file (even 2 lines apart) must remain separate findings. When merging cross-tool matches, preserve the highest CVSS/severity and retain all evidence and sources.

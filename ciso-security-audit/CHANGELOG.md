@@ -1,16 +1,22 @@
 # Changelog
 
-## [1.1.0] - 2026-12-10
+## [2.0.0] - 2026-12-10
+### Added
+- **Independent Evidence Verification Engine (`scripts/verify_findings.py`):** Enforces a 7-point contract (file existence, line bounds, snippet match, preconditions/reachability, valid CVSS v4.0 vector, centralized framework mapping check, and strict `Confirmed` vs `Needs validation` enforcement).
+- **CVSS v4.0 & Contextual Risk Engine (`scripts/risk_engine.py`):** Separates Technical Severity (deterministic CVSS v4.0 vector calculation), Exploitability (reachability, exposure, preconditions), and Business Risk.
+- **Centralized Framework Mapping Registry (`references/framework_mappings.json`):** Versioned CWE-to-OWASP/MITRE/NIST/ISO mappings with rationale, confidence, and applicability conditions.
+- **Multi-Dimensional Scorecard & Assessment Modes:** Explicitly tracks `Static`, `Dynamic`, `Infrastructure`, `AI Security`, and `Governance` modes and separates Findings, Coverage, Control Effectiveness, and Evidence Confidence.
+- **Evidence-Backed Attack-Path Graph:** Attack chains require explicit edge metadata (`source_finding_id`, `preconditions`, `trust_boundary_crossed`, `attacker_privileges`, `expected_impact`); unverified chains are labeled `Hypothetical (Needs validation)`.
+- **Expanded AI / MCP / Multi-Agent Security & Multi-Layer Detection:** `detect_stack.py` checks 5 layers (`manifest`, `import`, `endpoint`, `mcp_tools`, `env_config`); `references/03-ai-llm-security.md` covers MCP tool permissions, RAG/memory isolation, and inter-agent trust.
+- **Expanded Eval Suite:** Added monorepo, MCP/agent, custom HTTP/Ollama AI, and adversarial safe-code fixtures plus automated verification/CVSS/dedup tests in `evals/run_evals.py`.
+
 ### Fixed
-- **Pipeline completeness:** Added mandatory `manual_findings.json` + `assessed_domains` workflow in `SKILL.md` so Phases 1–9 manual findings flow into `normalize_findings.py` and `build_report.py`.
-- **Full scanner parsing:** Added dedicated parsers in `normalize_findings.py` for Bandit, Gosec, Brakeman, Gitleaks, Trufflehog, OSV-Scanner, pip-audit, npm/yarn/pnpm audit, Trivy (vuln/secret/misconfig), Checkov, Hadolint, Zizmor, and Actionlint (in addition to Semgrep).
-- **Secret redaction:** Implemented centralized secret redaction before disk output and during normalization/reporting, plus `--redact` on Gitleaks.
-- **Honest scoring & ratings:** Domains with no assessment or failed/missing scanners now score `Not assessed` instead of `4/5`, and headline risk rating marks `Incomplete` when coverage is partial.
-- **No boilerplate:** Sections 6 (Attack Paths), 8 (MITRE ATT&CK), Executive Summary, and Leadership Asks are now generated dynamically from actual findings and coverage status.
-- **Scanner & path fixes:** Fixed `pip-audit` targeting, `trivy` misconfig scanning, multi-Dockerfile `hadolint`, yarn/pnpm audit, CI/CD workflow scanning (`zizmor`/`actionlint`), stderr/exit-code capture, absolute script path resolution, and `.gitignore` protection for `audit-output/`.
-- **Deduplication:** Implemented ±3-line deduplication scoped by `(file, cwe_or_category)` so distinct bugs on the same line are preserved while cross-tool duplicates merge.
-- **Framework updates:** Updated to OWASP Top 10:2025 and OWASP Top 10 for LLM Applications 2025; added `framework_versions.json` and `scripts/check_updates.py`.
-- **Evals & packaging:** Stripped giveaway comments from eval fixtures, added true stored XSS and Kubernetes manifest fixtures, added `evals/run_evals.py`, regenerated `evals/sample_output/` directly from the pipeline, and repackaged `.skill` with POSIX forward slashes.
+- Eliminated `bash -c` string interpolation in `scripts/run_scanners.sh` (shell safety).
+- Scanned ALL nested `requirements*.txt`, `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, and `go.mod` directories in monorepos.
+- Fixed finding deduplication to prevent merging distinct sinks within ±3 lines while preserving highest CVSS across tools.
+
+## [1.1.0] - 2026-12-10
+- Added multi-scanner parsing, secret redaction, honest Incomplete/Not assessed scoring, OWASP 2025 updates, eval runner, and POSIX `.skill` packaging.
 
 ## [1.0.0] - 2026-12-10
 - Initial release of `ciso-security-audit`.

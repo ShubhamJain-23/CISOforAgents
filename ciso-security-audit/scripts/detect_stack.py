@@ -1,26 +1,17 @@
 #!/usr/bin/env python3
-"""Fingerprint languages, frameworks, cloud/IaC, CI/CD, and AI/LLM usage in a target directory."""
+"""Multi-layer stack, monorepo, cloud/IaC, CI/CD, MCP, and AI/LLM detector."""
 
 import argparse
 import json
 import os
 import re
-import sys
 from pathlib import Path
 
 EXT_LANGS = {
-    ".py": "Python",
-    ".js": "JavaScript",
-    ".ts": "TypeScript",
-    ".tsx": "TypeScript/React",
-    ".jsx": "JavaScript/React",
-    ".go": "Go",
-    ".rb": "Ruby",
-    ".java": "Java",
-    ".cs": "C#",
-    ".php": "PHP",
-    ".rs": "Rust",
-    ".tf": "Terraform",
+    ".py": "Python", ".js": "JavaScript", ".ts": "TypeScript",
+    ".tsx": "TypeScript/React", ".jsx": "JavaScript/React",
+    ".go": "Go", ".rb": "Ruby", ".java": "Java", ".cs": "C#",
+    ".php": "PHP", ".rs": "Rust", ".tf": "Terraform",
 }
 
 CLOUD_FILES = {
@@ -32,35 +23,51 @@ CLOUD_FILES = {
     "serverless.yaml": "Serverless Framework",
 }
 
-AI_PACKAGE_RE = re.compile(
-    r"""(?ix)
-    (?:^|[\s"'/,:=])
-    (openai|anthropic|langchain|langchain-[a-z0-9_-]+|llama-index|llama_index|
-     chromadb|pinecone-client|pinecone|pgvector|weaviate-client|
-     @google/generative-ai|google-generativeai|google-genai|
-     @anthropic-ai/sdk|vercel/ai|\bai\b|spring-ai|langchain4j|
-     sashabaranov/go-openai|bedrock-runtime|@aws-sdk/client-bedrock-runtime)
-    (?:$|[\s"'/,:=><~^])
-    """
-)
+MANIFEST_NAMES = {
+    "package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml",
+    "requirements.txt", "pyproject.toml", "poetry.lock", "Pipfile",
+    "go.mod", "Gemfile", "pom.xml", "build.gradle",
+}
 
-AI_IMPORT_RE = re.compile(
-    r"""(?im)
-    (?:^\s*(?:import|from)\s+(?:openai|anthropic|langchain|llama_index|chromadb|pinecone|pgvector|weaviate|google\.generativeai|google\.genai|transformers|torch)\b)
-    | (?:require\s*\(\s*['"](?:openai|@anthropic-ai/sdk|langchain|@google/generative-ai|ai)['"]\s*\))
-    | (?:import\s+.*?\s+from\s+['"](?:openai|@anthropic-ai/sdk|langchain|@google/generative-ai|ai)['"])
-    | (?:"github\.com/sashabaranov/go-openai")
-    | (?:import\s+(?:dev\.langchain4j|org\.springframework\.ai))
-    """
-)
+AI_LAYERS_RE = {
+    "manifest": re.compile(
+        r"""(?ix)(?:^|[\s"'/,:=])(openai|anthropic|langchain|langchain-[a-z0-9_-]+|langgraph|
+        llama-index|llama_index|chromadb|pinecone-client|pinecone|pgvector|weaviate-client|
+        @google/generative-ai|google-generativeai|google-genai|@anthropic-ai/sdk|
+        @modelcontextprotocol/sdk|mcp|litellm|ollama|vllm|autogen|crewai|pydantic-ai|
+        mastra|spring-ai|langchain4j|sashabaranov/go-openai|@aws-sdk/client-bedrock-runtime)(?:$|[\s"'/,:=><~^])"""
+    ),
+    "import": re.compile(
+        r"""(?im)(?:^\s*(?:import|from)\s+(?:openai|anthropic|langchain|langgraph|llama_index|chromadb|
+        pinecone|pgvector|weaviate|google\.generativeai|google\.genai|mcp|litellm|ollama|pydantic_ai|crewai|autogen)\b)
+        |(?:require\s*\(\s*['"](?:openai|@anthropic-ai/sdk|langchain|@google/generative-ai|@modelcontextprotocol/sdk|ai)['"]\s*\))
+        |(?:import\s+.*?\s+from\s+['"](?:openai|@anthropic-ai/sdk|langchain|@google/generative-ai|@modelcontextprotocol/sdk|ai)['"])
+        |(?:"github\.com/sashabaranov/go-openai")
+        |(?:import\s+(?:dev\.langchain4j|org\.springframework\.ai))"""
+    ),
+    "endpoint": re.compile(
+        r"""(?i)(?:api\.openai\.com|api\.anthropic\.com|generativelanguage\.googleapis\.com|
+        bedrock-runtime\.|openai\.azure\.com|/v1/chat/completions|/v1/responses|
+        localhost:11434|/api/generate|litellm_proxy)"""
+    ),
+    "mcp_tools": re.compile(
+        r"""(?i)(?:\bmcpServers\b|@modelcontextprotocol|\bMcpServer\b|\bfunction_declarations\b|
+        \btool_choice\b|\bcreate_react_agent\b|\bToolNode\b|\bregisterTool\b)"""
+    ),
+    "env_config": re.compile(
+        r"""\b(?:OPENAI_API_KEY|ANTHROPIC_API_KEY|GEMINI_API_KEY|AZURE_OPENAI_API_KEY|
+        AZURE_OPENAI_ENDPOINT|OLLAMA_HOST|OLLAMA_BASE_URL|LITELLM_API_KEY|BEDROCK_MODEL_ID)\b"""
+    ),
+}
 
 
 def detect_stack(target_dir: str) -> dict:
     root = Path(target_dir)
     languages = set()
     cloud_iac = set()
-    ai_signals = set()
+    ai_layers: dict[str, set[str]] = {k: set() for k in AI_LAYERS_RE}
     package_files = []
+    subprojects = set()
     dockerfiles = []
     workflows = []
 
@@ -89,31 +96,28 @@ def detect_stack(target_dir: str) -> dict:
             if in_workflows and ext in {".yml", ".yaml"}:
                 cloud_iac.add("GitHub Actions")
                 workflows.append(rel_path)
-            if fname in {
-                "package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml",
-                "requirements.txt", "pyproject.toml", "poetry.lock", "Pipfile",
-                "go.mod", "Gemfile", "pom.xml", "build.gradle",
-            } or fname.startswith("requirements"):
-                package_files.append(rel_path)
 
-            if fpath.stat().st_size > 512_000:
+            is_manifest = fname in MANIFEST_NAMES or fname.startswith("requirements")
+            if is_manifest:
+                package_files.append(rel_path)
+                subprojects.add(str(rel_dir).replace("\\", "/") if str(rel_dir) != "." else ".")
+
+            try:
+                if fpath.stat().st_size > 512_000:
+                    continue
+                text = fpath.read_text(encoding="utf-8", errors="ignore")
+            except OSError:
                 continue
 
-            if ext in {".py", ".js", ".ts", ".jsx", ".tsx", ".go", ".java", ".rb", ".cs", ".php", ".json", ".toml", ".yaml", ".yml", ".txt", ".xml", ".gradle"}:
-                try:
-                    text = fpath.read_text(encoding="utf-8", errors="ignore")
-                except OSError:
-                    continue
-
-                # AI import / dependency detection
-                is_manifest = fname in {"package.json", "pyproject.toml", "go.mod", "Gemfile", "pom.xml", "build.gradle"} or fname.startswith("requirements")
-                for m in AI_IMPORT_RE.finditer(text):
-                    ai_signals.add(m.group(0).strip()[:60])
+            scan_ext = ext in {".py", ".js", ".ts", ".jsx", ".tsx", ".go", ".java", ".rb", ".cs", ".php", ".json", ".toml", ".yaml", ".yml", ".txt", ".xml", ".gradle", ".env", ".example"} or fname.startswith(".env")
+            if scan_ext:
                 if is_manifest:
-                    for m in AI_PACKAGE_RE.finditer(text):
-                        ai_signals.add(m.group(1).lower())
+                    for m in AI_LAYERS_RE["manifest"].finditer(text):
+                        ai_layers["manifest"].add(m.group(1).lower())
+                for layer in ("import", "endpoint", "mcp_tools", "env_config"):
+                    for m in AI_LAYERS_RE[layer].finditer(text):
+                        ai_layers[layer].add(m.group(0).strip()[:60])
 
-                # Kubernetes & CloudFormation detection (YAML and JSON)
                 if ext in {".yaml", ".yml"}:
                     low = text.lower()
                     if "apiversion:" in low and "kind:" in low:
@@ -126,12 +130,16 @@ def detect_stack(target_dir: str) -> dict:
                     if '"AWSTemplateFormatVersion"' in text:
                         cloud_iac.add("CloudFormation")
 
+    ai_layers_clean = {k: sorted(v) for k, v in ai_layers.items() if v}
+    all_signals = sorted({s for vals in ai_layers_clean.values() for s in vals})
     return {
         "target": str(root.resolve()),
         "languages": sorted(languages),
         "cloud_iac": sorted(cloud_iac),
-        "ai_llm_detected": len(ai_signals) > 0,
-        "ai_signals": sorted(ai_signals),
+        "ai_llm_detected": bool(all_signals),
+        "ai_layers": ai_layers_clean,
+        "ai_signals": all_signals,
+        "subprojects": sorted(subprojects),
         "package_files": sorted(set(package_files)),
         "dockerfiles": sorted(dockerfiles),
         "github_workflows": sorted(workflows),
