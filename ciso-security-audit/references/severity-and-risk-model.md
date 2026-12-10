@@ -24,7 +24,21 @@ Adjust priority using `risk_score = likelihood (1-5) × business_impact (1-5)`:
 - `6–11`: Medium (31–90 days)
 - `1–5`: Low / Info (90+ days / backlog)
 
-Document the adjustment rationale for every **Critical** and **High** finding.
+Document the `adjustment_rationale` for every **Critical** and **High** finding.
 
-## 3. Deduplication Rules
-When multiple scanners (e.g., `semgrep` and `bandit`, or `gitleaks` and `trufflehog`) report the same issue at the same `file:line` (or within ±3 lines for the same rule category), merge them into a single finding, combining `source` (e.g., `"semgrep, bandit"`) and keeping the highest-confidence evidence.
+## 3. Domain Scoring & Headline Rating Rules
+- **No false green:** Never score an unassessed domain `4/5` or `5/5`.
+  - `N/A`: Domain does not apply to target (e.g., `AI` when `ai_llm_detected` is false, `Cloud` when no IaC/containers exist).
+  - `Not assessed`: Domain applies, but neither automated scanners nor manual review assessed it.
+  - `1–5`: Assessed domain, scored from highest risk finding (Critical→1, High→2, Medium→3, Low→4, 0 findings after full assessment→5, or 4 if static-only without runtime/tools).
+- **Headline Overall Risk Rating:**
+  - If critical/high findings exist AND coverage is incomplete: `<Highest Severity> (Incomplete Coverage)`.
+  - If 0 findings (or only Medium/Low) AND key scanners failed/skipped or domains were not assessed: **`Incomplete (Insufficient Coverage)`**. Never claim `"Low Risk"` without coverage!
+
+## 4. Deduplication Rules
+Merge findings reported by multiple scanners or manual review when:
+1. They point to the **same normalized file path**,
+2. Their lines are within **±3 lines** of each other, AND
+3. They share the **same CWE or vulnerability category** (e.g., both are `CWE-89` / `sqli`, or both are `CWE-798` / `secrets`).
+
+Two *different* vulnerability categories on the same line (e.g., SQLi and Secret on line 10) must **never** be merged.

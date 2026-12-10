@@ -1,0 +1,177 @@
+{
+  "product_name": "vuln-webapp (Eval Case 1)",
+  "assessed_domains": ["Threats", "AppSec", "BlueTeam", "RedTeam", "SupplyChain", "GRC"],
+  "not_applicable_domains": ["AI", "Cloud"],
+  "key_strengths": [
+    "Parameterized SQL query used in /orders/<order_id> and /comments INSERT"
+  ],
+  "attack_paths": [
+    {
+      "title": "Unauthenticated SQLi to Full Database Compromise",
+      "finding_ids": ["CISO-2026-001"],
+      "steps": "Attacker sends crafted JSON to POST /login -> bypasses authentication and reads/modifies SQLite database."
+    },
+    {
+      "title": "Hardcoded AWS Key Exposure to Cloud Takeover",
+      "finding_ids": ["CISO-2026-002"],
+      "steps": "Actor with repository read access extracts AKIA**** from app.py:5 -> accesses AWS account resources."
+    },
+    {
+      "title": "Stored XSS to Session Hijack & IDOR Data Exfiltration",
+      "finding_ids": ["CISO-2026-003", "CISO-2026-004"],
+      "steps": "Attacker persists script payload via POST /comments -> executes in victim browser on GET /comments -> enumerates GET /orders/<id>."
+    }
+  ],
+  "findings": [
+    {
+      "title": "SQL Injection in /login",
+      "domain": "AppSec",
+      "severity": "Critical",
+      "cvss_v4": "9.3",
+      "likelihood": 5,
+      "business_impact": 5,
+      "adjustment_rationale": "Unauthenticated internet-facing login endpoint allowing arbitrary SQL execution.",
+      "evidence": [
+        {
+          "file": "app.py",
+          "line": 12,
+          "snippet_redacted": "conn.execute(f\"SELECT id, username, role FROM users WHERE username = '{username}'\")"
+        }
+      ],
+      "attack_scenario": "Unauthenticated attacker sends {\"username\": \"' OR '1'='1\"} to bypass authentication or dump user records.",
+      "business_impact_statement": "Full database exfiltration, authentication bypass, and regulatory breach notification liability.",
+      "remediation": "Use parameterized queries: conn.execute(\"SELECT id, username, role FROM users WHERE username = ?\", (username,)).",
+      "effort": "S",
+      "owner_suggestion": "Backend Engineering",
+      "mappings": {
+        "owasp": "A05:2025",
+        "cwe": "CWE-89",
+        "mitre_attack": "T1190",
+        "nist_csf": "PR.DS",
+        "iso27001": "A.8.28"
+      },
+      "status": "Confirmed",
+      "source": "manual"
+    },
+    {
+      "title": "Hardcoded AWS Access Key in Source Code",
+      "domain": "SupplyChain",
+      "severity": "Critical",
+      "cvss_v4": "9.1",
+      "likelihood": 5,
+      "business_impact": 5,
+      "adjustment_rationale": "Long-lived cloud IAM credential committed directly in repository source.",
+      "evidence": [
+        {
+          "file": "app.py",
+          "line": 5,
+          "snippet_redacted": "AWS_ACCESS_KEY_ID = \"AKIA**** (AWS Access Key)\""
+        }
+      ],
+      "attack_scenario": "Anyone with source/git history access extracts the AWS key and accesses cloud storage or compute resources.",
+      "business_impact_statement": "Unauthorized AWS resource access, data exfiltration, and cloud billing abuse.",
+      "remediation": "Revoke and rotate the key immediately; remove from git history and load via AWS Secrets Manager or IAM roles.",
+      "effort": "S",
+      "owner_suggestion": "Platform / DevOps",
+      "mappings": {
+        "owasp": "A07:2025",
+        "cwe": "CWE-798",
+        "mitre_attack": "T1552",
+        "nist_csf": "PR.DS",
+        "iso27001": "A.8.12"
+      },
+      "status": "Confirmed",
+      "source": "manual"
+    },
+    {
+      "title": "Insecure Direct Object Reference (IDOR) in /orders/<order_id>",
+      "domain": "AppSec",
+      "severity": "High",
+      "cvss_v4": "7.5",
+      "likelihood": 4,
+      "business_impact": 4,
+      "adjustment_rationale": "Unauthenticated endpoint returning arbitrary customer order records by ID.",
+      "evidence": [
+        {
+          "file": "app.py",
+          "line": 19,
+          "snippet_redacted": "conn.execute(\"SELECT id, user_id, total FROM orders WHERE id = ?\", (order_id,))"
+        }
+      ],
+      "attack_scenario": "Attacker enumerates sequential order_id values to retrieve other customers' order totals and user IDs.",
+      "business_impact_statement": "Unauthorized disclosure of customer transaction data and privacy violations.",
+      "remediation": "Require authenticated session and enforce ownership filter: WHERE id = ? AND user_id = ?.",
+      "effort": "S",
+      "owner_suggestion": "Backend Engineering",
+      "mappings": {
+        "owasp": "A01:2025",
+        "cwe": "CWE-639",
+        "mitre_attack": "T1078",
+        "nist_csf": "PR.AA",
+        "iso27001": "A.8.3"
+      },
+      "status": "Confirmed",
+      "source": "manual"
+    },
+    {
+      "title": "Stored Cross-Site Scripting (XSS) in /comments",
+      "domain": "AppSec",
+      "severity": "High",
+      "cvss_v4": "7.4",
+      "likelihood": 4,
+      "business_impact": 4,
+      "adjustment_rationale": "User-submitted comments are persisted in SQLite and rendered unescaped to all visitors.",
+      "evidence": [
+        {
+          "file": "app.py",
+          "line": 34,
+          "snippet_redacted": "items = \"\".join(f\"<div class='comment'>{r[0]}</div>\" for r in rows)"
+        }
+      ],
+      "attack_scenario": "Attacker posts <script> payload via POST /comments; every user visiting GET /comments executes attacker JS.",
+      "business_impact_statement": "Session hijacking, account takeover, and client-side malware delivery.",
+      "remediation": "Escape output with markupsafe.escape(r[0]) and enforce a strict Content-Security-Policy (CSP).",
+      "effort": "S",
+      "owner_suggestion": "Backend / Frontend Engineering",
+      "mappings": {
+        "owasp": "A05:2025",
+        "cwe": "CWE-79",
+        "mitre_attack": "T1059",
+        "nist_csf": "PR.DS",
+        "iso27001": "A.8.28"
+      },
+      "status": "Confirmed",
+      "source": "manual"
+    },
+    {
+      "title": "Missing Rate Limiting on Authentication & Comment Endpoints",
+      "domain": "Threats",
+      "severity": "Medium",
+      "cvss_v4": "5.3",
+      "likelihood": 3,
+      "business_impact": 3,
+      "adjustment_rationale": "",
+      "evidence": [
+        {
+          "file": "app.py",
+          "line": 9,
+          "snippet_redacted": "@app.route(\"/login\", methods=[\"POST\"])"
+        }
+      ],
+      "attack_scenario": "Automated bots run credential stuffing against /login or flood /comments with spam payloads.",
+      "business_impact_statement": "Account compromise risk and service availability degradation.",
+      "remediation": "Add Flask-Limiter or edge WAF rate limiting on all public routes.",
+      "effort": "S",
+      "owner_suggestion": "Platform / Backend",
+      "mappings": {
+        "owasp": "A06:2025",
+        "cwe": "CWE-770",
+        "mitre_attack": "T1110",
+        "nist_csf": "PR.IR",
+        "iso27001": "A.8.6"
+      },
+      "status": "Confirmed",
+      "source": "manual"
+    }
+  ]
+}

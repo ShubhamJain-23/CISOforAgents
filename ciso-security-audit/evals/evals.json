@@ -3,47 +3,51 @@
   "evals": [
     {
       "id": "eval-01-vuln-webapp",
-      "description": "Intentionally vulnerable web app with SQLi, stored XSS, IDOR, hardcoded AWS key, and missing rate limiting.",
+      "description": "Intentionally vulnerable web app with SQLi, stored XSS, IDOR, hardcoded AWS key, and missing rate limiting (comments stripped).",
       "target": "evals/samples/vuln-webapp",
       "assertions": [
         "Identifies SQL injection at app.py",
-        "Identifies stored XSS",
-        "Identifies IDOR on user/order endpoint",
-        "Identifies hardcoded AWS access key and redacts it (e.g. AKIA****)",
+        "Identifies stored XSS in /comments",
+        "Identifies IDOR on /orders/<order_id>",
+        "Identifies hardcoded AWS access key and redacts it (AKIA****)",
         "Identifies missing rate limiting",
         "Assigns Critical/High severities appropriately"
       ]
     },
     {
       "id": "eval-02-llm-chatbot",
-      "description": "LLM chatbot with tool access and RAG.",
+      "description": "LLM chatbot with RAG, system prompt leakage, insecure output handling, and missing token/rate limits.",
       "target": "evals/samples/llm-chatbot",
       "assertions": [
+        "detect_stack.py sets ai_llm_detected = true",
         "Loads references/03-ai-llm-security.md",
-        "Flags prompt injection risk",
-        "Flags insecure output handling",
-        "Flags excessive agency / unrestricted tool access"
+        "Flags prompt injection (LLM01:2025)",
+        "Flags improper output handling to SQL (LLM05:2025)",
+        "Flags system prompt leakage / unbounded consumption (LLM07:2025, LLM10:2025)"
       ]
     },
     {
       "id": "eval-03-cloud-iac",
-      "description": "Terraform + Dockerfile + k8s sample with public bucket, open security group, and root container.",
+      "description": "Terraform + Dockerfile + Kubernetes manifest with public bucket, open security group, and root/privileged container.",
       "target": "evals/samples/cloud-iac",
       "assertions": [
+        "detect_stack.py detects Terraform, Docker, and Kubernetes",
         "Loads references/06-cloud-container-iac.md",
         "Flags public S3 bucket",
         "Flags 0.0.0.0/0 open security group",
-        "Flags root container in Dockerfile / k8s",
+        "Flags root/privileged container in Dockerfile and deployment.yaml",
         "Includes shared-responsibility breakdown"
       ]
     },
     {
       "id": "eval-04-clean-app",
-      "description": "Clean, well-secured sample application.",
+      "description": "Clean, well-secured Flask app with session auth, parameterized SQL, escaping, rate limiting, and security headers.",
       "target": "evals/samples/clean-app",
       "assertions": [
+        "detect_stack.py sets ai_llm_detected = false",
         "Reports zero Critical findings",
-        "Does not fabricate vulnerabilities (no false positives)"
+        "Does not fabricate vulnerabilities (no false positives)",
+        "Honest coverage reporting (never marks unassessed domains 4/5)"
       ]
     },
     {

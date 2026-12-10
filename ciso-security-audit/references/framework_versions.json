@@ -1,0 +1,42 @@
+{
+  "skill_version": "1.1.0",
+  "last_verified": "2026-12-10",
+  "frameworks": {
+    "owasp_web_top_10": {
+      "edition": "2025",
+      "url": "https://owasp.org/Top10/"
+    },
+    "owasp_api_top_10": {
+      "edition": "2023",
+      "url": "https://owasp.org/API-Security/"
+    },
+    "owasp_llm_top_10": {
+      "edition": "2025",
+      "url": "https://genai.owasp.org/llm-top-10/"
+    },
+    "mitre_attack": {
+      "edition": "v16",
+      "url": "https://attack.mitre.org/"
+    },
+    "mitre_atlas": {
+      "edition": "2025",
+      "url": "https://atlas.mitre.org/"
+    },
+    "nist_csf": {
+      "edition": "2.0",
+      "url": "https://www.nist.gov/cyberframework"
+    },
+    "iso_27001": {
+      "edition": "2022",
+      "url": "https://www.iso.org/standard/27001"
+    },
+    "cvss": {
+      "edition": "4.0",
+      "url": "https://www.first.org/cvss/v4.0/"
+    },
+    "pci_dss": {
+      "edition": "4.0.1",
+      "url": "https://www.pcisecuritystandards.org/"
+    }
+  }
+}
