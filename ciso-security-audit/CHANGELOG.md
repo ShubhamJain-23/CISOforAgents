@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.1.0] - 2026-12-11
+### Added
+- **Single-Source-of-Truth Versioning (`VERSION` + `scripts/bump_version.py`):** Added SemVer bump/drift-check CLI (`--check`, `major|minor|patch|X.Y.Z`, `--package`) and automated version consistency check in `evals/run_evals.py`.
+- **Report Traceability:** `build_report.py` now stamps the exact `ciso-security-audit` version into generated reports.
+- **Agent Playbooks:** Added `INSTALL_FOR_AGENTS.md` and `RUN_AUDIT_ON_PYTHON.md` integrated into `README.md`.
+- **1:1 Phase-to-Reference Ordering (`01`–`09`):** Added `references/01-asset-inventory-threat-model.md` for Phase 1 and aligned `01`–`09` strictly 1:1 with Phases 1–9.
+
+### Fixed
+- Synchronized `references/framework_versions.json` (`skill_version`) with the active release version.
+
 ## [2.0.0] - 2026-12-10
 ### Added
 - **Independent Evidence Verification Engine (`scripts/verify_findings.py`):** Enforces a 7-point contract (file existence, line bounds, snippet match, preconditions/reachability, valid CVSS v4.0 vector, centralized framework mapping check, and strict `Confirmed` vs `Needs validation` enforcement).

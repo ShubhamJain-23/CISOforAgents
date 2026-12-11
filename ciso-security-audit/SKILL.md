@@ -1,10 +1,10 @@
 ---
 name: ciso-security-audit
-version: 2.0.0
+version: 2.1.0
 description: Perform a CISO-level cybersecurity audit of a codebase, application, cloud setup, or AI/LLM/MCP agent feature, producing an independently verified, evidence-backed risk report mapped to OWASP, MITRE ATT&CK/ATLAS, NIST CSF 2.0, and ISO 27001. Use this skill whenever the user asks for a security audit, security review, threat model, vulnerability assessment, pentest-readiness check, compliance gap analysis, SOC 2 / ISO prep, AI/MCP/RAG prompt-injection risk review, or asks "is this secure?", even if they don't say "audit".
 ---
 
-# CISO Security Audit Orchestrator (v2.0.0)
+# CISO Security Audit Orchestrator (v2.1.0)
 
 Operate as a modular CISO security audit orchestrator separating **Discovery**, **Independent Verification**, **Risk & Compliance Scoring**, **Remediation/Retest**, and **Board Reporting**.
 
@@ -24,14 +24,15 @@ Operate as a modular CISO security audit orchestrator separating **Discovery**, 
 
 ## Reference Loading Guide (On-Demand)
 
-- `references/01-threats-attack-vectors.md` — Phase 2 (Phishing, Ransomware, Malware, DDoS, Zero-Day).
-- `references/02-appsec-owasp.md` — Phase 3 (OWASP Top 10:2025 & API Top 10:2023).
-- `references/03-ai-llm-security.md` — **Phase 4 ONLY if `detect_stack.py` (`ai_llm_detected`) or manual review finds AI/LLM/MCP/RAG/Agent usage** (OWASP LLM Top 10:2025, MCP/Agent security, MITRE ATLAS).
-- `references/04-blue-team-detection-ir.md` — Phase 5 (Logging, SIEM, IR, MITRE ATT&CK).
-- `references/05-red-team-assessment.md` — Phase 6 (Attack surface, evidence-backed chains, pentest scope).
-- `references/06-cloud-container-iac.md` — **Phase 7 ONLY if cloud, container, k8s, or IaC files exist**.
-- `references/07-grc-compliance.md` — Phase 9 (GRC, NIST CSF 2.0, ISO 27001:2022, SOC 2, GDPR/DPDP/PCI/HIPAA/EU AI Act).
+- `references/01-asset-inventory-threat-model.md` — Phase 1 (Assets, Trust Boundaries, STRIDE, Threat Actors).
+- `references/02-threats-attack-vectors.md` — Phase 2 (Phishing, Ransomware, Malware, DDoS, Zero-Day).
+- `references/03-appsec-owasp.md` — Phase 3 (OWASP Top 10:2025 & API Top 10:2023).
+- `references/04-ai-llm-security.md` — **Phase 4 ONLY if `detect_stack.py` (`ai_llm_detected`) or manual review finds AI/LLM/MCP/RAG/Agent usage** (OWASP LLM Top 10:2025, MCP/Agent security, MITRE ATLAS).
+- `references/05-blue-team-detection-ir.md` — Phase 5 (Logging, SIEM, IR, MITRE ATT&CK).
+- `references/06-red-team-assessment.md` — Phase 6 (Attack surface, evidence-backed chains, pentest scope).
+- `references/07-cloud-container-iac.md` — **Phase 7 ONLY if cloud, container, k8s, or IaC files exist**.
 - `references/08-supply-chain-secrets.md` — Phase 8 (Dependencies, CI/CD, SBOM, secrets).
+- `references/09-grc-compliance.md` — Phase 9 (GRC, NIST CSF 2.0, ISO 27001:2022, SOC 2, GDPR/DPDP/PCI/HIPAA/EU AI Act).
 - `references/severity-and-risk-model.md` — Phase 10 (CVSS v4.0 vectors, Exploitability, Business Risk, Verification Contract, Multi-Dimensional Scorecard).
 
 ## Audit & Remediation Lifecycle

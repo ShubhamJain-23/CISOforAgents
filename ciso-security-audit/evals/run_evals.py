@@ -17,6 +17,7 @@ from risk_engine import calculate_cvss4  # noqa: E402
 from normalize_findings import normalize  # noqa: E402
 from verify_findings import verify  # noqa: E402
 from build_report import build  # noqa: E402
+from bump_version import check_consistency  # noqa: E402
 
 
 def assert_true(cond: bool, msg: str):
@@ -144,7 +145,14 @@ def test_sample_output_pipeline():
     print("[PASS] Full v2.0 sample_output pipeline")
 
 
+def test_version_consistency():
+    errs = check_consistency()
+    assert_true(not errs, f"Version drift detected: {errs}")
+    print("[PASS] Version consistency across SKILL.md, VERSION, framework_versions.json, evals, CHANGELOG, and docs")
+
+
 if __name__ == "__main__":
+    test_version_consistency()
     test_multilayer_stack_and_monorepo()
     test_cvss_vector_engine()
     test_non_destructive_dedup_and_redaction()

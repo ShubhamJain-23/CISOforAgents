@@ -1,4 +1,4 @@
-# CISO Security Audit (`ciso-security-audit` v2.0.0)
+# CISO Security Audit (`ciso-security-audit` v2.1.0)
 
 A modular, evidence-verified **CISO-level cybersecurity audit skill** for AI coding agents. It separates **Discovery**, **Independent Evidence Verification**, **CVSS v4.0 & Business Risk Scoring**, **Compliance Mapping**, **Remediation/Retest**, and **Board Reporting**—covering traditional AppSec/Cloud/Supply Chain alongside **AI Agent, MCP, and RAG security**.
 
@@ -55,4 +55,18 @@ python3 ciso-security-audit/scripts/build_report.py --out-dir "$OUT_DIR"
 
 # Run the skill's built-in automated eval & verification test suite
 python3 ciso-security-audit/evals/run_evals.py
+```
+
+---
+
+## Versioning & Release Management
+
+This skill follows **Semantic Versioning (`MAJOR.MINOR.PATCH`)** with [`ciso-security-audit/VERSION`](./ciso-security-audit/VERSION) as the single source of truth and [`ciso-security-audit/CHANGELOG.md`](./ciso-security-audit/CHANGELOG.md) tracking every release.
+
+```bash
+# Check that SKILL.md, VERSION, framework_versions.json, evals.json, CHANGELOG.md, and docs match
+python3 ciso-security-audit/scripts/bump_version.py --check
+
+# Bump version (major | minor | patch | X.Y.Z), update CHANGELOG.md, and rebuild .skill package
+python3 ciso-security-audit/scripts/bump_version.py patch --note "Describe change" --package
 ```

@@ -1,6 +1,6 @@
 # Agent Instructions: Run CISO Security Audit on a Python Product
 
-> **How to use this file:** Open your Python repository in your coding agent and give it this Markdown file (or paste it into chat). The agent will run the full `ciso-security-audit` v2.0.0 pipeline against your Python product and produce an evidence-verified CISO report and risk register.
+> **How to use this file:** Open your Python repository in your coding agent and give it this Markdown file (or paste it into chat). The agent will run the full `ciso-security-audit` v2.1.0 pipeline against your Python product and produce an evidence-verified CISO report and risk register.
 
 ---
 
@@ -30,7 +30,7 @@ bash "<SKILL_DIR>/scripts/run_scanners.sh" "$TARGET_DIR" --out-dir "$OUT_DIR"
 - Check `$OUT_DIR/raw/coverage_gaps.json` and `$OUT_DIR/raw/scanner_status.json` for skipped or failed tools (`bandit`, `pip-audit`, `semgrep`, `gitleaks`, `trivy`, `osv-scanner`).
 
 ### Step 2 — Python Product Deep-Dive (Manual Phases 1–9)
-Load reference files from `<SKILL_DIR>/references/` **on demand** (`03-ai-llm-security.md` only if AI/LLM/MCP/RAG is present; `06-cloud-container-iac.md` only if Docker/k8s/Terraform/CloudFormation is present).
+Load reference files from `<SKILL_DIR>/references/` **on demand** (`04-ai-llm-security.md` only if AI/LLM/MCP/RAG is present; `07-cloud-container-iac.md` only if Docker/k8s/Terraform/CloudFormation is present).
 
 Focus your manual Python code review on:
 1. **Web / API AppSec (Django, Flask, FastAPI, Tornado, aiohttp):**

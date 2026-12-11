@@ -1,6 +1,6 @@
 {
   "skill": "ciso-security-audit",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "evals": [
     {
       "id": "eval-01-vuln-webapp",

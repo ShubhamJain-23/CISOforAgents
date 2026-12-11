@@ -1,5 +1,5 @@
 {
-  "skill_version": "1.1.0",
+  "skill_version": "2.1.0",
   "last_verified": "2026-12-10",
   "frameworks": {
     "owasp_web_top_10": {
