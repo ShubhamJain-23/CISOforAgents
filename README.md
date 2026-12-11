@@ -4,6 +4,17 @@ A modular, evidence-verified **CISO-level cybersecurity audit skill** for AI cod
 
 ---
 
+## Quick Start for Coding Agents
+
+Give either of these Markdown playbooks directly to your AI coding agent (Antigravity, Claude Code, Cursor, Windsurf, OpenAI Codex CLI):
+
+1. **Install the skill automatically:** [`INSTALL_FOR_AGENTS.md`](./INSTALL_FOR_AGENTS.md)
+   > *"Follow `INSTALL_FOR_AGENTS.md` (from https://github.com/ShubhamJain-23/CISOforAgents) to install and verify `ciso-security-audit`."*
+2. **Run an audit & test on a Python product:** [`RUN_AUDIT_ON_PYTHON.md`](./RUN_AUDIT_ON_PYTHON.md)
+   > *"Follow `RUN_AUDIT_ON_PYTHON.md` to run a CISO security audit on this Python repository and generate the report."*
+
+---
+
 ## Architecture Pipeline
 
 ```text
@@ -17,7 +28,9 @@ build_report.py      --> 10-section report (Assessment Modes + Multi-Dimensional
 
 ---
 
-## How to Use Across AI Agents
+## Manual Installation Across AI Agents
+
+See [`INSTALL_FOR_AGENTS.md`](./INSTALL_FOR_AGENTS.md) for full automated agent instructions, or install manually:
 
 - **Antigravity:** Place `ciso-security-audit/` in `~/.gemini/antigravity/skills/` or import `ciso-security-audit.skill`.
 - **Claude Code:** Copy `ciso-security-audit/` to `~/.claude/skills/ciso-security-audit/` or `.claude/skills/ciso-security-audit/`.
@@ -25,16 +38,21 @@ build_report.py      --> 10-section report (Assessment Modes + Multi-Dimensional
 - **Windsurf:** Add `ciso-security-audit/SKILL.md` to `.windsurf/rules/` or `.windsurfrules`.
 - **OpenAI Codex CLI / ChatGPT:** Place in `~/.codex/skills/ciso-security-audit/` or upload `ciso-security-audit.skill`.
 
-### Standalone CLI Pipeline
-```bash
-OUT_DIR="/tmp/ciso-audit-$(basename /path/to/repo)"
+---
 
-python3 ciso-security-audit/scripts/detect_stack.py /path/to/repo --out-dir "$OUT_DIR"
-bash ciso-security-audit/scripts/run_scanners.sh /path/to/repo --out-dir "$OUT_DIR"
+## Running on a Python Product & Testing the Skill
+
+See [`RUN_AUDIT_ON_PYTHON.md`](./RUN_AUDIT_ON_PYTHON.md) for the complete Python product audit playbook, or run the CLI pipeline directly:
+
+```bash
+OUT_DIR="/tmp/ciso-audit-$(basename /path/to/python-product)"
+
+python3 ciso-security-audit/scripts/detect_stack.py /path/to/python-product --out-dir "$OUT_DIR"
+bash ciso-security-audit/scripts/run_scanners.sh /path/to/python-product --out-dir "$OUT_DIR"
 python3 ciso-security-audit/scripts/normalize_findings.py --out-dir "$OUT_DIR" --manual "$OUT_DIR/manual_findings.json"
-python3 ciso-security-audit/scripts/verify_findings.py --out-dir "$OUT_DIR" --target /path/to/repo
+python3 ciso-security-audit/scripts/verify_findings.py --out-dir "$OUT_DIR" --target /path/to/python-product
 python3 ciso-security-audit/scripts/build_report.py --out-dir "$OUT_DIR"
 
-# Run automated verification & pipeline test suite
+# Run the skill's built-in automated eval & verification test suite
 python3 ciso-security-audit/evals/run_evals.py
 ```
