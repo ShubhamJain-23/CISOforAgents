@@ -16,13 +16,13 @@ from risk_engine import calculate_cvss4, compute_business_risk, default_vector_f
 MAPPINGS_FILE = SKILL_DIR / "references" / "framework_mappings.json"
 
 
-def _load_json(path: Path):
+def _load_json(path: Path, default=None):
     if not path.exists() or path.stat().st_size == 0:
-        return None
+        return default
     try:
         return json.loads(path.read_text(encoding="utf-8", errors="ignore"))
     except json.JSONDecodeError:
-        return None
+        return default
 
 
 def _norm_sev(raw: str) -> str:
@@ -401,11 +401,10 @@ def normalize(out_dir: Path, manual_file: Path | None = None) -> dict:
                 return
         findings.append(f)
 
-    if manual_file and manual_file.exists():
-        mdata = _load_json(manual_file)
+    def _ingest_payload(mdata):
         if isinstance(mdata, dict):
             for k in metadata:
-                if k in mdata:
+                if k in mdata and mdata[k]:
                     metadata[k] = mdata[k]
             items = mdata.get("findings", [])
         elif isinstance(mdata, list):
@@ -413,7 +412,6 @@ def normalize(out_dir: Path, manual_file: Path | None = None) -> dict:
         else:
             items = []
         for item in items:
-            # Compute CVSS if vector is provided
             if item.get("cvss_v4_vector"):
                 calc = calculate_cvss4(item["cvss_v4_vector"])
                 if calc:
@@ -430,6 +428,13 @@ def normalize(out_dir: Path, manual_file: Path | None = None) -> dict:
             cwe = item.get("mappings", {}).get("cwe", "")
             item["mappings"] = _apply_registry_mappings(cwe, item.get("mappings", {}), mappings_db)
             add_or_dedup(item)
+
+    builtin_file = out_dir / "builtin_findings.json"
+    if builtin_file.exists():
+        _ingest_payload(_load_json(builtin_file))
+
+    if manual_file and manual_file.exists():
+        _ingest_payload(_load_json(manual_file))
 
     parsed_files: set[str] = set()
     if raw_dir.exists():

@@ -18,6 +18,7 @@ from normalize_findings import normalize  # noqa: E402
 from verify_findings import verify  # noqa: E402
 from build_report import build  # noqa: E402
 from bump_version import check_consistency  # noqa: E402
+from builtin_audit import run_builtin_audit  # noqa: E402
 
 
 def assert_true(cond: bool, msg: str):
@@ -145,6 +146,40 @@ def test_sample_output_pipeline():
     print("[PASS] Full v2.0 sample_output pipeline")
 
 
+def test_builtin_audit_end_to_end():
+    # 1. Vulnerable Python app: must detect SQLi, XSS, AWS key (redacted), and missing rate limit
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp)
+        run_builtin_audit(str(EVALS_DIR / "samples" / "vuln-webapp"), out, run_external=False)
+        normalize(out, None)
+        res = verify(out, EVALS_DIR / "samples" / "vuln-webapp")
+        cwes = {f.get("mappings", {}).get("cwe") for f in res["findings"]}
+        for expected in ("CWE-89", "CWE-79", "CWE-798", "CWE-770"):
+            assert_true(expected in cwes, f"Builtin audit missed {expected} on vuln-webapp (got {cwes})")
+        build(out)
+        report = (out / "CISO_Security_Audit_Report.md").read_text(encoding="utf-8")
+        assert_true("AKIA4F8K9M2P7Q1R6T3V" not in report, "Builtin report leaked AWS key")
+        assert_true("AKIA****" in report, "Builtin report missing redacted AWS key")
+
+    # 2. Adversarial safe module: must report 0 Critical/High despite scary comments
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp)
+        run_builtin_audit(str(EVALS_DIR / "samples" / "adversarial-safe"), out, run_external=False)
+        payload = normalize(out, None)
+        crit_high = [f for f in payload["findings"] if f.get("severity") in {"Critical", "High"}]
+        assert_true(not crit_high, f"False positives on adversarial-safe: {crit_high}")
+
+    # 3. MCP agent: must detect MCP excessive agency
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp)
+        run_builtin_audit(str(EVALS_DIR / "samples" / "mcp-agent"), out, run_external=False)
+        payload = normalize(out, None)
+        titles = " ".join(f.get("title", "") for f in payload["findings"])
+        assert_true("MCP" in titles or "Command Injection" in titles, f"Expected MCP/exec finding, got: {titles}")
+
+    print("[PASS] Built-in AST/multi-lang static audit & adversarial false-positive test")
+
+
 def test_version_consistency():
     errs = check_consistency()
     assert_true(not errs, f"Version drift detected: {errs}")
@@ -157,5 +192,6 @@ if __name__ == "__main__":
     test_cvss_vector_engine()
     test_non_destructive_dedup_and_redaction()
     test_independent_verification_contract()
+    test_builtin_audit_end_to_end()
     test_sample_output_pipeline()
-    print("ALL V2.0 EVAL TESTS PASSED")
+    print("ALL V2.2 EVAL TESTS PASSED")

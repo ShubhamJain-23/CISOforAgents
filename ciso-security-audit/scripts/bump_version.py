@@ -15,6 +15,7 @@ VERSION_FILE = SKILL_DIR / "VERSION"
 SKILL_MD = SKILL_DIR / "SKILL.md"
 FRAMEWORK_VERSIONS = SKILL_DIR / "references" / "framework_versions.json"
 EVALS_JSON = SKILL_DIR / "evals" / "evals.json"
+PACKAGE_JSON = SKILL_DIR / "package.json"
 CHANGELOG_MD = SKILL_DIR / "CHANGELOG.md"
 README_MD = REPO_DIR / "README.md"
 PYTHON_GUIDE_MD = REPO_DIR / "RUN_AUDIT_ON_PYTHON.md"
@@ -43,6 +44,11 @@ def check_consistency() -> list[str]:
     ev = json.loads(EVALS_JSON.read_text(encoding="utf-8"))
     if ev.get("version") != v:
         errors.append(f"evals.json version={ev.get('version')} != {v}")
+
+    if PACKAGE_JSON.exists():
+        pj = json.loads(PACKAGE_JSON.read_text(encoding="utf-8"))
+        if pj.get("version") != v:
+            errors.append(f"package.json version={pj.get('version')} != {v}")
 
     chg = CHANGELOG_MD.read_text(encoding="utf-8")
     if f"## [{v}]" not in chg:
@@ -102,6 +108,12 @@ def apply_bump(target: str, note: str, do_package: bool):
     ev = json.loads(EVALS_JSON.read_text(encoding="utf-8"))
     ev["version"] = new
     EVALS_JSON.write_text(json.dumps(ev, indent=2) + "\n", encoding="utf-8")
+
+    # package.json
+    if PACKAGE_JSON.exists():
+        pj = json.loads(PACKAGE_JSON.read_text(encoding="utf-8"))
+        pj["version"] = new
+        PACKAGE_JSON.write_text(json.dumps(pj, indent=2) + "\n", encoding="utf-8")
 
     # CHANGELOG.md
     chg = CHANGELOG_MD.read_text(encoding="utf-8")

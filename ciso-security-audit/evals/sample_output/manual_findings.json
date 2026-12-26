@@ -178,7 +178,7 @@
       "evidence": [
         {
           "file": "app.py",
-          "line": 34,
+          "line": 33,
           "snippet_redacted": "items = \"\".join(f\"<div class='comment'>{r[0]}</div>\" for r in rows)"
         }
       ],
@@ -215,7 +215,7 @@
       "evidence": [
         {
           "file": "app.py",
-          "line": 9,
+          "line": 8,
           "snippet_redacted": "@app.route(\"/login\", methods=[\"POST\"])"
         }
       ],

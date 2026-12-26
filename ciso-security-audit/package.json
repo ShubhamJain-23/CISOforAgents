@@ -1,0 +1,70 @@
+{
+  "name": "ciso-security-audit",
+  "version": "2.2.0",
+  "description": "CISO-level cybersecurity audit skill & CLI for AI coding agents — 10-phase OWASP 2025, AI/LLM/MCP, Cloud/IaC, CVSS v4.0, MITRE ATT&CK/ATLAS, NIST CSF 2.0 & ISO 27001 audit with 7-point evidence verification.",
+  "main": "./bin/ciso-security-audit.js",
+  "readme": "README.md",
+  "bin": {
+    "ciso-security-audit": "./bin/ciso-security-audit.js"
+  },
+  "scripts": {
+    "test": "node ./bin/ciso-security-audit.js eval",
+    "version-check": "python3 ./scripts/bump_version.py --check"
+  },
+  "keywords": [
+    "security",
+    "cybersecurity",
+    "ciso",
+    "security-audit",
+    "appsec",
+    "owasp",
+    "cvss",
+    "mitre-attack",
+    "nist-csf",
+    "iso-27001",
+    "ai-security",
+    "llm-security",
+    "mcp",
+    "rag",
+    "devsecops",
+    "sast",
+    "agent-skill",
+    "claude-code",
+    "cursor",
+    "antigravity"
+  ],
+  "homepage": "https://github.com/ShubhamJain-23/CISOforAgents#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ShubhamJain-23/CISOforAgents.git",
+    "directory": "ciso-security-audit"
+  },
+  "bugs": {
+    "url": "https://github.com/ShubhamJain-23/CISOforAgents/issues"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Shubham Jain",
+    "url": "https://github.com/ShubhamJain-23"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "preferGlobal": true,
+  "files": [
+    "SKILL.md",
+    "VERSION",
+    "CHANGELOG.md",
+    "README.md",
+    "LICENSE",
+    "bin/",
+    "references/",
+    "scripts/",
+    "assets/",
+    "evals/",
+    "!**/__pycache__/**",
+    "!**/*.pyc",
+    "!**/audit-output/**",
+    "!**/ciso-audit-report/**"
+  ]
+}

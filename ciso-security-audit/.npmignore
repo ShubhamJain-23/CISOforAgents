@@ -1,0 +1,11 @@
+**/__pycache__/
+*.pyc
+*.pyo
+dist/
+build/
+*.egg-info/
+audit-output/
+.pytest_cache/
+ciso_security_audit/
+pyproject.toml
+PUBLISHING.md

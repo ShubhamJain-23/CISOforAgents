@@ -57,12 +57,16 @@ def calculate_cvss4(vector: str) -> tuple[float, str] | None:
         CVSS_WEIGHTS["VA"][m["VA"]],
     ) * 0.85 + (
         CVSS_WEIGHTS["VC"][m["VC"]] + CVSS_WEIGHTS["VI"][m["VI"]] + CVSS_WEIGHTS["VA"][m["VA"]]
-    ) * 0.25
-    sub_penalty = (
+    ) * 0.32
+    sub_penalty = min(
+        CVSS_WEIGHTS["SC"][m["SC"]],
+        CVSS_WEIGHTS["SI"][m["SI"]],
+        CVSS_WEIGHTS["SA"][m["SA"]],
+    ) * 0.45 + (
         CVSS_WEIGHTS["SC"][m["SC"]] + CVSS_WEIGHTS["SI"][m["SI"]] + CVSS_WEIGHTS["SA"][m["SA"]]
-    ) * 0.45
+    ) * 0.12
 
-    raw = 10.0 - (exploit_penalty * 0.85 + vuln_impact_penalty * 0.75 + sub_penalty)
+    raw = 10.0 - (exploit_penalty * 0.85 + vuln_impact_penalty * 0.95 + sub_penalty)
     score = round(max(0.1, min(10.0, raw)), 1)
 
     if score >= 9.0:

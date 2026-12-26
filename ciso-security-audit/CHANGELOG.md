@@ -1,11 +1,22 @@
 # Changelog
 
+## [2.2.0] - 2026-12-27
+### Added
+- **Cross-Platform Built-In Static Audit Engine (`scripts/builtin_audit.py`):** Performs zero-dependency Python AST, JS/TS, Secrets, AI/LLM/MCP, Dockerfile, Terraform, Kubernetes, and GitHub Actions security analysis plus Windows/Unix-native external scanner execution (no `bash` required).
+- **Project-Local Output Folder (`<target>/ciso-audit-report/`):** `ciso-security-audit audit` and `scan` now store `CISO_Security_Audit_Report.md`, `risk_register.csv`, `findings.json`, and `raw/` directly inside `<target>/ciso-audit-report/` (auto-protected by `.gitignore`), printing a clear CLI summary on completion.
+
+## [2.1.1] - 2026-12-26
+### Changed
+- Enriched `package.json` (`main`, `readme`, `preferGlobal`, `repository.directory`, `author` object, expanded `keywords`) and `README.md` for full metadata display on npmjs.com and PyPI.
+- Recalibrated `scripts/risk_engine.py` CVSS v4.0 subsequent-system penalty and fixed `scripts/normalize_findings.py` `_load_json` default parameter.
+
 ## [2.1.0] - 2026-12-11
 ### Added
 - **Single-Source-of-Truth Versioning (`VERSION` + `scripts/bump_version.py`):** Added SemVer bump/drift-check CLI (`--check`, `major|minor|patch|X.Y.Z`, `--package`) and automated version consistency check in `evals/run_evals.py`.
 - **Report Traceability:** `build_report.py` now stamps the exact `ciso-security-audit` version into generated reports.
 - **Agent Playbooks:** Added `INSTALL_FOR_AGENTS.md` and `RUN_AUDIT_ON_PYTHON.md` integrated into `README.md`.
 - **1:1 Phase-to-Reference Ordering (`01`–`09`):** Added `references/01-asset-inventory-threat-model.md` for Phase 1 and aligned `01`–`09` strictly 1:1 with Phases 1–9.
+- **PyPI & npm Distribution:** Added `pyproject.toml`, `ciso_security_audit/` CLI package, `package.json`, `bin/ciso-security-audit.js`, `LICENSE`, `README.md`, and `PUBLISHING.md`.
 
 ### Fixed
 - Synchronized `references/framework_versions.json` (`skill_version`) with the active release version.

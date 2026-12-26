@@ -1,0 +1,214 @@
+#!/usr/bin/env node
+"use strict";
+
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { spawnSync } = require("node:child_process");
+
+const SKILL_DIR = path.resolve(__dirname, "..");
+const VERSION_FILE = path.join(SKILL_DIR, "VERSION");
+const VERSION = fs.existsSync(VERSION_FILE)
+  ? fs.readFileSync(VERSION_FILE, "utf8").trim()
+  : "0.0.0";
+
+const HOME = os.homedir();
+const AGENT_PATHS = {
+  antigravity: [
+    path.join(HOME, ".gemini", "antigravity", "skills", "ciso-security-audit"),
+    path.join(".gemini", "skills", "ciso-security-audit"),
+  ],
+  claude: [
+    path.join(HOME, ".claude", "skills", "ciso-security-audit"),
+    path.join(".claude", "skills", "ciso-security-audit"),
+  ],
+  cursor: [
+    path.join(HOME, ".cursor", "skills", "ciso-security-audit"),
+    path.join(".cursor", "skills", "ciso-security-audit"),
+  ],
+  windsurf: [
+    path.join(HOME, ".codeium", "windsurf", "skills", "ciso-security-audit"),
+    path.join(".windsurf", "skills", "ciso-security-audit"),
+  ],
+  codex: [
+    path.join(HOME, ".codex", "skills", "ciso-security-audit"),
+    path.join(".codex", "skills", "ciso-security-audit"),
+  ],
+};
+
+const SKILL_ITEMS = [
+  "SKILL.md",
+  "VERSION",
+  "CHANGELOG.md",
+  "README.md",
+  "LICENSE",
+  "references",
+  "scripts",
+  "assets",
+  "evals",
+];
+
+function copyFiltered(src, dst) {
+  const stat = fs.statSync(src);
+  if (stat.isDirectory()) {
+    const base = path.basename(src);
+    if (base === "__pycache__" || base === "audit-output" || base === "ciso-audit-report") return;
+    fs.mkdirSync(dst, { recursive: true });
+    for (const entry of fs.readdirSync(src)) {
+      if (entry.endsWith(".pyc")) continue;
+      copyFiltered(path.join(src, entry), path.join(dst, entry));
+    }
+  } else {
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    fs.copyFileSync(src, dst);
+  }
+}
+
+function installTo(dest) {
+  if (fs.existsSync(dest)) fs.rmSync(dest, { recursive: true, force: true });
+  fs.mkdirSync(dest, { recursive: true });
+  for (const item of SKILL_ITEMS) {
+    const src = path.join(SKILL_DIR, item);
+    if (fs.existsSync(src)) copyFiltered(src, path.join(dest, item));
+  }
+  const runSh = path.join(dest, "scripts", "run_scanners.sh");
+  if (fs.existsSync(runSh) && process.platform !== "win32") {
+    fs.chmodSync(runSh, 0o755);
+  }
+  console.log(`[+] Installed ciso-security-audit v${VERSION} -> ${dest}`);
+}
+
+function findPython() {
+  for (const cmd of process.platform === "win32" ? ["python", "python3", "py"] : ["python3", "python"]) {
+    const res = spawnSync(cmd, ["--version"], { stdio: "ignore" });
+    if (res.status === 0) return cmd;
+  }
+  return null;
+}
+
+function runPy(scriptName, args) {
+  const py = findPython();
+  if (!py) {
+    console.error("Error: Python 3 is required for audit pipeline scripts.");
+    process.exit(1);
+  }
+  const res = spawnSync(py, [path.join(SKILL_DIR, scriptName), ...args], { stdio: "inherit" });
+  return res.status ?? 1;
+}
+
+function printSummary(outDir) {
+  const fjson = path.join(outDir, "findings.json");
+  if (!fs.existsSync(fjson)) return;
+  try {
+    const data = JSON.parse(fs.readFileSync(fjson, "utf8"));
+    const findings = data.findings || [];
+    const cnt = { Critical: 0, High: 0, Medium: 0, Low: 0 };
+    for (const f of findings) {
+      if (cnt[f.severity] !== undefined) cnt[f.severity]++;
+    }
+    console.log("\n=== CISO Security Audit Summary ===");
+    console.log(`Findings : ${findings.length} total (Critical: ${cnt.Critical}, High: ${cnt.High}, Medium: ${cnt.Medium}, Low: ${cnt.Low})`);
+    console.log(`Report   : ${path.join(outDir, "CISO_Security_Audit_Report.md")}`);
+    console.log(`Register : ${path.join(outDir, "risk_register.csv")}`);
+    console.log(`JSON     : ${fjson}`);
+  } catch (_) {}
+}
+
+function printHelp() {
+  console.log(`ciso-security-audit v${VERSION}
+
+Usage:
+  ciso-security-audit install [--agent antigravity|claude|cursor|windsurf|codex|all] [--project]
+  ciso-security-audit path
+  ciso-security-audit version | --version
+  ciso-security-audit detect [target] [--out-dir dir]
+  ciso-security-audit scan [target] [--out-dir dir]
+  ciso-security-audit normalize [--out-dir dir] [--manual file]
+  ciso-security-audit verify [target] [--out-dir dir]
+  ciso-security-audit report [--out-dir dir]
+  ciso-security-audit audit [target] [--out-dir dir] [--manual file]
+  ciso-security-audit eval
+
+By default, results are saved in <target>/ciso-audit-report/ (protected by .gitignore).`);
+}
+
+function parseFlags(args) {
+  let target = ".";
+  let outDir = null;
+  let manual = null;
+  let agent = "antigravity";
+  let project = false;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === "--out-dir" && args[i + 1]) outDir = args[++i];
+    else if (a === "--manual" && args[i + 1]) manual = args[++i];
+    else if (a === "--agent" && args[i + 1]) agent = args[++i];
+    else if (a === "--project") project = true;
+    else if (!a.startsWith("-")) target = a;
+  }
+  return { target, outDir, manual, agent, project };
+}
+
+function main() {
+  const argv = process.argv.slice(2);
+  const cmd = argv[0];
+  if (!cmd || cmd === "-h" || cmd === "--help" || cmd === "help") {
+    printHelp();
+    process.exit(0);
+  }
+  if (cmd === "--version" || cmd === "-v" || cmd === "version") {
+    console.log(`ciso-security-audit v${VERSION}`);
+    process.exit(0);
+  }
+  if (cmd === "path") {
+    console.log(SKILL_DIR);
+    process.exit(0);
+  }
+  if (cmd === "eval") {
+    process.exit(runPy(path.join("evals", "run_evals.py"), []));
+  }
+
+  const opts = parseFlags(argv.slice(1));
+
+  if (cmd === "install") {
+    const agents = opts.agent === "all" ? Object.keys(AGENT_PATHS) : [opts.agent];
+    for (const ag of agents) {
+      if (!AGENT_PATHS[ag]) {
+        console.error(`Unknown agent '${ag}'. Choose: ${Object.keys(AGENT_PATHS).join(", ")}, all`);
+        process.exit(1);
+      }
+      const [globP, projP] = AGENT_PATHS[ag];
+      installTo(opts.project ? path.resolve(process.cwd(), projP) : globP);
+    }
+    process.exit(0);
+  }
+
+  const outDir = opts.outDir || path.join(path.resolve(opts.target), "ciso-audit-report");
+
+  if (cmd === "detect") process.exit(runPy(path.join("scripts", "detect_stack.py"), [opts.target, "--out-dir", outDir]));
+  if (cmd === "scan") process.exit(runPy(path.join("scripts", "builtin_audit.py"), [opts.target, "--out-dir", outDir]));
+  if (cmd === "normalize") {
+    const extra = ["--out-dir", outDir, ...(opts.manual ? ["--manual", opts.manual] : [])];
+    process.exit(runPy(path.join("scripts", "normalize_findings.py"), extra));
+  }
+  if (cmd === "verify") process.exit(runPy(path.join("scripts", "verify_findings.py"), ["--out-dir", outDir, "--target", opts.target]));
+  if (cmd === "report") process.exit(runPy(path.join("scripts", "build_report.py"), ["--out-dir", outDir]));
+  if (cmd === "audit") {
+    let rc = runPy(path.join("scripts", "builtin_audit.py"), [opts.target, "--out-dir", outDir]);
+    if (rc !== 0) process.exit(rc);
+    const extra = ["--out-dir", outDir, ...(opts.manual ? ["--manual", opts.manual] : [])];
+    rc = runPy(path.join("scripts", "normalize_findings.py"), extra);
+    if (rc !== 0) process.exit(rc);
+    rc = runPy(path.join("scripts", "verify_findings.py"), ["--out-dir", outDir, "--target", opts.target]);
+    if (rc !== 0) process.exit(rc);
+    rc = runPy(path.join("scripts", "build_report.py"), ["--out-dir", outDir]);
+    if (rc === 0) printSummary(outDir);
+    process.exit(rc);
+  }
+
+  console.error(`Unknown command: ${cmd}`);
+  printHelp();
+  process.exit(1);
+}
+
+main();

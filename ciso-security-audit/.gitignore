@@ -1,0 +1,9 @@
+dist/
+build/
+*.egg-info/
+*.tgz
+__pycache__/
+*.pyc
+ciso-audit-report/
+audit-output/
+.venv/

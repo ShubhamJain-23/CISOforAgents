@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Unified CLI for ciso-security-audit (install skill to AI agents or run cross-platform audit pipeline)."""
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from . import get_skill_dir, get_version
+
+AGENT_PATHS = {
+    "antigravity": (Path.home() / ".gemini" / "antigravity" / "skills" / "ciso-security-audit", Path(".gemini/skills/ciso-security-audit")),
+    "claude": (Path.home() / ".claude" / "skills" / "ciso-security-audit", Path(".claude/skills/ciso-security-audit")),
+    "cursor": (Path.home() / ".cursor" / "skills" / "ciso-security-audit", Path(".cursor/skills/ciso-security-audit")),
+    "windsurf": (Path.home() / ".codeium" / "windsurf" / "skills" / "ciso-security-audit", Path(".windsurf/skills/ciso-security-audit")),
+    "codex": (Path.home() / ".codex" / "skills" / "ciso-security-audit", Path(".codex/skills/ciso-security-audit")),
+}
+
+SKILL_ITEMS = ("SKILL.md", "VERSION", "CHANGELOG.md", "README.md", "LICENSE", "references", "scripts", "assets", "evals")
+
+
+def _install_to(skill_dir: Path, dest: Path):
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if dest.exists():
+        shutil.rmtree(dest)
+    dest.mkdir(parents=True, exist_ok=True)
+    for item in SKILL_ITEMS:
+        src = skill_dir / item
+        if not src.exists():
+            continue
+        dst = dest / item
+        if src.is_dir():
+            shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "audit-output", "ciso-audit-report"))
+        else:
+            shutil.copy2(src, dst)
+    run_sh = dest / "scripts" / "run_scanners.sh"
+    if run_sh.exists() and os.name != "nt":
+        run_sh.chmod(0o755)
+    print(f"[+] Installed ciso-security-audit v{get_version()} -> {dest}")
+
+
+def _run_py(script: Path, extra_args: list[str]) -> int:
+    return subprocess.call([sys.executable, str(script), *extra_args])
+
+
+def _default_out_dir(target: str) -> str:
+    return str(Path(target).resolve() / "ciso-audit-report")
+
+
+def _print_audit_summary(out_dir: Path):
+    fjson = out_dir / "findings.json"
+    if not fjson.exists():
+        return
+    data = json.loads(fjson.read_text(encoding="utf-8"))
+    findings = data.get("findings", [])
+    counts = {s: sum(1 for f in findings if f.get("severity") == s) for s in ("Critical", "High", "Medium", "Low")}
+    print("\n=== CISO Security Audit Summary ===")
+    print(f"Findings : {len(findings)} total (Critical: {counts['Critical']}, High: {counts['High']}, Medium: {counts['Medium']}, Low: {counts['Low']})")
+    print(f"Report   : {out_dir / 'CISO_Security_Audit_Report.md'}")
+    print(f"Register : {out_dir / 'risk_register.csv'}")
+    print(f"JSON     : {fjson}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="ciso-security-audit",
+        description="CISO Security Audit skill installer & CLI pipeline.",
+    )
+    parser.add_argument("--version", action="store_true", help="Print skill version and exit")
+    sub = parser.add_subparsers(dest="command")
+
+    sub.add_parser("version", help="Print skill version")
+    sub.add_parser("path", help="Print installed skill directory path")
+    sub.add_parser("eval", help="Run built-in eval & verification test suite")
+
+    p_inst = sub.add_parser("install", help="Install skill into AI coding agent directory")
+    p_inst.add_argument("--agent", default="antigravity", choices=[*AGENT_PATHS.keys(), "all"], help="Target AI agent")
+    p_inst.add_argument("--project", action="store_true", help="Install into current project instead of user home")
+
+    for name, need_target in (("detect", True), ("scan", True), ("normalize", False), ("verify", True), ("report", False), ("audit", True)):
+        sp = sub.add_parser(name, help=f"Run {name} stage")
+        if need_target:
+            sp.add_argument("target", nargs="?", default=".", help="Target repository path")
+        sp.add_argument("--out-dir", default=None, help="Output directory (defaults to <target>/ciso-audit-report)")
+        if name in {"normalize", "audit"}:
+            sp.add_argument("--manual", default=None, help="Path to manual_findings.json")
+
+    args = parser.parse_args(argv)
+    skill_dir = get_skill_dir()
+
+    if args.version or args.command == "version":
+        print(f"ciso-security-audit v{get_version()}")
+        return 0
+    if args.command == "path":
+        print(skill_dir)
+        return 0
+    if args.command == "eval":
+        return _run_py(skill_dir / "evals" / "run_evals.py", [])
+    if args.command == "install":
+        targets = AGENT_PATHS.keys() if args.agent == "all" else [args.agent]
+        for ag in targets:
+            glob_p, proj_p = AGENT_PATHS[ag]
+            _install_to(skill_dir, (Path.cwd() / proj_p) if args.project else glob_p)
+        return 0
+
+    if not args.command:
+        parser.print_help()
+        return 0
+
+    target = getattr(args, "target", ".")
+    out_dir = args.out_dir or _default_out_dir(target)
+    scripts = skill_dir / "scripts"
+
+    if args.command == "detect":
+        return _run_py(scripts / "detect_stack.py", [target, "--out-dir", out_dir])
+    if args.command == "scan":
+        return _run_py(scripts / "builtin_audit.py", [target, "--out-dir", out_dir])
+    if args.command == "normalize":
+        extra = ["--out-dir", out_dir] + (["--manual", args.manual] if args.manual else [])
+        return _run_py(scripts / "normalize_findings.py", extra)
+    if args.command == "verify":
+        return _run_py(scripts / "verify_findings.py", ["--out-dir", out_dir, "--target", target])
+    if args.command == "report":
+        return _run_py(scripts / "build_report.py", ["--out-dir", out_dir])
+    if args.command == "audit":
+        rc = _run_py(scripts / "builtin_audit.py", [target, "--out-dir", out_dir])
+        if rc != 0:
+            return rc
+        extra = ["--out-dir", out_dir] + (["--manual", args.manual] if args.manual else [])
+        rc = _run_py(scripts / "normalize_findings.py", extra)
+        if rc != 0:
+            return rc
+        rc = _run_py(scripts / "verify_findings.py", ["--out-dir", out_dir, "--target", target])
+        if rc != 0:
+            return rc
+        rc = _run_py(scripts / "build_report.py", ["--out-dir", out_dir])
+        if rc == 0:
+            _print_audit_summary(Path(out_dir))
+        return rc
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

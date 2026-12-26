@@ -1,0 +1,86 @@
+[build-system]
+requires = ["hatchling>=1.24.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ciso-security-audit"
+dynamic = ["version"]
+description = "CISO-level cybersecurity audit skill & CLI for AI coding agents (OWASP 2025, MITRE ATT&CK/ATLAS, NIST CSF 2.0, ISO 27001, CVSS v4.0, MCP/AI security)"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [
+  { name = "Shubham Jain" }
+]
+keywords = [
+  "security",
+  "ciso",
+  "appsec",
+  "owasp",
+  "cvss",
+  "ai-security",
+  "mcp",
+  "llm-security",
+  "agent-skill",
+  "devsecops",
+]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Information Technology",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Security",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/ShubhamJain-23/CISOforAgents"
+Repository = "https://github.com/ShubhamJain-23/CISOforAgents"
+Issues = "https://github.com/ShubhamJain-23/CISOforAgents/issues"
+
+[project.scripts]
+ciso-security-audit = "ciso_security_audit.cli:main"
+
+[tool.hatch.version]
+path = "VERSION"
+pattern = "(?P<version>\\d+\\.\\d+\\.\\d+)"
+
+[tool.hatch.build.targets.wheel]
+packages = ["ciso_security_audit"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"SKILL.md" = "ciso_security_audit/data/SKILL.md"
+"VERSION" = "ciso_security_audit/data/VERSION"
+"CHANGELOG.md" = "ciso_security_audit/data/CHANGELOG.md"
+"README.md" = "ciso_security_audit/data/README.md"
+"LICENSE" = "ciso_security_audit/data/LICENSE"
+"references" = "ciso_security_audit/data/references"
+"scripts" = "ciso_security_audit/data/scripts"
+"assets" = "ciso_security_audit/data/assets"
+"evals" = "ciso_security_audit/data/evals"
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "SKILL.md",
+  "VERSION",
+  "CHANGELOG.md",
+  "README.md",
+  "LICENSE",
+  "pyproject.toml",
+  "ciso_security_audit/**",
+  "references/**",
+  "scripts/**",
+  "assets/**",
+  "evals/**",
+]
+exclude = [
+  "**/__pycache__",
+  "**/*.pyc",
+  "audit-output",
+]

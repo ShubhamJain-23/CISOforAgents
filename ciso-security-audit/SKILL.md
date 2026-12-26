@@ -1,10 +1,10 @@
 ---
 name: ciso-security-audit
-version: 2.1.0
+version: 2.2.0
 description: Perform a CISO-level cybersecurity audit of a codebase, application, cloud setup, or AI/LLM/MCP agent feature, producing an independently verified, evidence-backed risk report mapped to OWASP, MITRE ATT&CK/ATLAS, NIST CSF 2.0, and ISO 27001. Use this skill whenever the user asks for a security audit, security review, threat model, vulnerability assessment, pentest-readiness check, compliance gap analysis, SOC 2 / ISO prep, AI/MCP/RAG prompt-injection risk review, or asks "is this secure?", even if they don't say "audit".
 ---
 
-# CISO Security Audit Orchestrator (v2.1.0)
+# CISO Security Audit Orchestrator (v2.2.0)
 
 Operate as a modular CISO security audit orchestrator separating **Discovery**, **Independent Verification**, **Risk & Compliance Scoring**, **Remediation/Retest**, and **Board Reporting**.
 
@@ -20,7 +20,7 @@ Operate as a modular CISO security audit orchestrator separating **Discovery**, 
 ## Paths & Output Hygiene
 
 - Always resolve `<skill_dir>` to the directory containing this `SKILL.md` and run `<skill_dir>/scripts/...`.
-- Always pass `--out-dir <out_dir>` **outside** the target repository (auto-protected with `.gitignore`).
+- Always pass `--out-dir <out_dir>` (defaults to `<target_path>/ciso-audit-report`, auto-protected with `.gitignore`).
 
 ## Reference Loading Guide (On-Demand)
 
@@ -39,10 +39,9 @@ Operate as a modular CISO security audit orchestrator separating **Discovery**, 
 
 ### Phase 0 — Scoping, Modes & Automated Discovery
 1. Confirm scope and authorized **Assessment Modes** (`Static`, `Dynamic`, `Infrastructure`, `AI Security`, `Governance`). If asked to attack live production without written authorization, stop and default to `Static` read-only analysis.
-2. Run multi-layer stack fingerprinting:
-   `python3 "<skill_dir>/scripts/detect_stack.py" "<target_path>" --out-dir "<out_dir>"`
-3. Run monorepo-aware, shell-safe static scanners:
-   `bash "<skill_dir>/scripts/run_scanners.sh" "<target_path>" --out-dir "<out_dir>"`
+2. Run cross-platform built-in static audit + native external scanners (writes `<out_dir>/stack.json`, `builtin_findings.json`, and `raw/`):
+   `python3 "<skill_dir>/scripts/builtin_audit.py" "<target_path>" --out-dir "<out_dir>"`
+3. *(Optional on Linux/macOS with additional CLI tools)* Run `bash "<skill_dir>/scripts/run_scanners.sh" "<target_path>" --out-dir "<out_dir>"`.
 
 ### Phases 1–9 — Specialist Discovery (Manual Analysis)
 Execute applicable specialist phases (loading references on demand) and inspect code/configs directly:
