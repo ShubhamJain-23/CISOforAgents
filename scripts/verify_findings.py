@@ -90,10 +90,13 @@ def verify(out_dir: Path, target_dir: Path) -> dict:
 
         # 4: CVSS vector check
         vec = f.get("cvss_v4_vector", "")
+        cvss_valid = False
+
         if vec:
             calc = calculate_cvss4(vec)
             if calc:
                 f["cvss_v4"], f["severity"] = str(calc[0]), calc[1]
+                cvss_valid = True
             else:
                 issues.append(f"Invalid CVSS v4.0 vector: {vec}")
         else:
@@ -121,7 +124,15 @@ def verify(out_dir: Path, target_dir: Path) -> dict:
             summary["invalid_mappings"] += 1
 
         # 7: Enforce strict status contract
-        can_confirm = file_ok and line_ok and snippet_ok and preconds and reachability in {"confirmed", "partial"}
+        can_confirm = (
+                        file_ok
+                        and line_ok
+                        and snippet_ok
+                        and cvss_valid
+                        and mapping_ok
+                        and preconds
+                        and reachability in {"confirmed", "partial"}
+                      )
         if status == "Confirmed" and not can_confirm:
             status = "Needs validation"
             summary["downgraded"] += 1
