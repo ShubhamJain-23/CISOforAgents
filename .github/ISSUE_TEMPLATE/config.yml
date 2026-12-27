@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 💬 General Feedback & Ideas (GitHub Discussions)
+    url: https://github.com/ShubhamJain-23/CISOforAgents/discussions
+    about: Share audit experiences, ask questions, or vote on roadmap ideas.
+  - name: 🔒 Report a Security Vulnerability Privately
+    url: https://github.com/ShubhamJain-23/CISOforAgents/security/advisories/new
+    about: Do not disclose live vulnerabilities or secrets in public issues.

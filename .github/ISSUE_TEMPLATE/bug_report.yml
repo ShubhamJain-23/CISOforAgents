@@ -1,0 +1,39 @@
+name: Bug Report
+description: Report a bug in ciso-security-audit (CLI, scanners, verification, or report generation).
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ⚠️ **Never paste API keys, credentials, private source code, or sensitive vulnerability details into public issues.**
+  - type: input
+    id: version
+    attributes:
+      label: Tool Version
+      placeholder: "e.g. 3.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Execution Mode
+      options:
+        - AI Agent Skill (Antigravity / Claude Code / Cursor / Windsurf / Codex)
+        - Antigravity Plugin
+        - Direct LLM Mode (--llm)
+        - Zero-LLM Static Mode (ciso-security-audit audit .)
+    validations:
+      required: true
+  - type: input
+    id: os_runtime
+    attributes:
+      label: OS, Python & Node Versions
+      placeholder: "e.g. Windows 11, Python 3.14, Node 24"
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce & Expected vs Actual Behavior
+      placeholder: "Describe what command/prompt you ran and what happened..."
+    validations:
+      required: true

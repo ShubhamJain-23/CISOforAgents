@@ -1,0 +1,82 @@
+name: Audit Feedback
+description: Share findings quality, false positives, missed vulnerabilities, and overall audit experience.
+title: "[Audit Feedback]: "
+labels: ["feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ⚠️ **Important:** Do **not** upload proprietary source code, credentials, API keys, or sensitive vulnerability details publicly. Report actual security vulnerabilities privately via [GitHub Security Advisories](https://github.com/ShubhamJain-23/CISOforAgents/security/advisories/new).
+  - type: input
+    id: version
+    attributes:
+      label: Tool Version
+      placeholder: "e.g. 3.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: agent
+    attributes:
+      label: AI Agent Used
+      options:
+        - Antigravity
+        - Claude Code
+        - Cursor
+        - Windsurf
+        - OpenAI Codex CLI
+        - None (CLI only)
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Execution Mode
+      options:
+        - AI Agent Skill / Plugin
+        - Direct LLM Mode (--llm)
+        - Zero-LLM Static Mode
+    validations:
+      required: true
+  - type: input
+    id: stack
+    attributes:
+      label: Language / Technology Stack
+      placeholder: "e.g. Python/FastAPI, Next.js/TypeScript, Terraform, MCP"
+    validations:
+      required: true
+  - type: checkboxes
+    id: phases
+    attributes:
+      label: Audit Phases Executed
+      options:
+        - label: Phase 1-3 (Threat Model, Threats, AppSec)
+        - label: Phase 4 (AI / LLM / MCP Security)
+        - label: Phase 5-6 (Blue Team & Red Team)
+        - label: Phase 7-8 (Cloud/IaC & Supply Chain/Secrets)
+        - label: Phase 9-10 (GRC, Verification & Report)
+  - type: dropdown
+    id: quality
+    attributes:
+      label: Findings Quality
+      options:
+        - Excellent (actionable & accurate)
+        - Good (minor noise)
+        - Fair (needs tuning)
+        - Poor
+    validations:
+      required: true
+  - type: textarea
+    id: false_positives
+    attributes:
+      label: False Positives (if any)
+      placeholder: "Describe the rule/pattern that triggered falsely (no secrets or proprietary code)."
+  - type: textarea
+    id: missed
+    attributes:
+      label: Missed Security Issues (if any)
+      placeholder: "What kind of issue was missed?"
+  - type: textarea
+    id: suggestions
+    attributes:
+      label: Suggestions for Improvement
+      placeholder: "What would make ciso-security-audit more useful in your workflow?"
