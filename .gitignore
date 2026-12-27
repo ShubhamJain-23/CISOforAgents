@@ -1,4 +1,9 @@
-audit-output/
+dist/
+build/
+*.egg-info/
+*.tgz
 __pycache__/
 *.pyc
-.DS_Store
+ciso-audit-report/
+audit-output/
+.venv/
