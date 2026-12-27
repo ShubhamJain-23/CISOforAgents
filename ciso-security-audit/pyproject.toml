@@ -64,6 +64,7 @@ packages = ["ciso_security_audit"]
 "scripts" = "ciso_security_audit/data/scripts"
 "assets" = "ciso_security_audit/data/assets"
 "evals" = "ciso_security_audit/data/evals"
+"plugin" = "ciso_security_audit/data/plugin"
 
 [tool.hatch.build.targets.sdist]
 include = [
@@ -78,6 +79,7 @@ include = [
   "scripts/**",
   "assets/**",
   "evals/**",
+  "plugin/**",
 ]
 exclude = [
   "**/__pycache__",

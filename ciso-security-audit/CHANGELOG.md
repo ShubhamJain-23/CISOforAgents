@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.0.0] - 2026-12-27
+### Added
+- **Direct LLM Audit Mode (`scripts/llm_auditor.py` + `--llm` / `llm-audit` CLI):** Run a full CISO deep audit directly against **OpenAI**, **Anthropic Claude**, **Google Gemini**, or local **Ollama / OpenAI-compatible** models using pure Python stdlib (`urllib.request`, zero extra dependencies).
+- **Secret Redaction Before LLM Transmission:** Automatically strips credentials from source snippets via `redact.py` before sending code context to external LLM APIs.
+- **Anti-Hallucination Verification:** All direct-LLM findings flow into `manual_findings.json` and pass through the 7-point `verify_findings.py` gate before reaching the report.
+
 ## [2.2.0] - 2026-12-27
 ### Added
 - **Cross-Platform Built-In Static Audit Engine (`scripts/builtin_audit.py`):** Performs zero-dependency Python AST, JS/TS, Secrets, AI/LLM/MCP, Dockerfile, Terraform, Kubernetes, and GitHub Actions security analysis plus Windows/Unix-native external scanner execution (no `bash` required).

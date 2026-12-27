@@ -19,6 +19,7 @@ from verify_findings import verify  # noqa: E402
 from build_report import build  # noqa: E402
 from bump_version import check_consistency  # noqa: E402
 from builtin_audit import run_builtin_audit  # noqa: E402
+from llm_auditor import collect_code_context, extract_json_payload, build_audit_prompt  # noqa: E402
 
 
 def assert_true(cond: bool, msg: str):
@@ -180,6 +181,60 @@ def test_builtin_audit_end_to_end():
     print("[PASS] Built-in AST/multi-lang static audit & adversarial false-positive test")
 
 
+def test_direct_llm_auditor_pipeline():
+    vuln_dir = EVALS_DIR / "samples" / "vuln-webapp"
+    ctx = collect_code_context(vuln_dir, redact_before_send=True)
+    assert_true(len(ctx) >= 1, "collect_code_context must gather vuln-webapp files")
+    joined = "\n".join(c["content"] for c in ctx)
+    assert_true("AKIA4F8K9M2P7Q1R6T3V" not in joined, "Secret MUST be redacted before sending to LLM")
+    assert_true("AKIA****" in joined, "Redacted prefix should remain for context")
+
+    sys_p, usr_p = build_audit_prompt(vuln_dir, {"languages": ["Python"]}, [], ctx, "refs")
+    assert_true("CVSS:4.0" in sys_p and "app.py" in usr_p, "Prompt must include schema and file context")
+
+    # Simulate a fenced LLM JSON response containing 1 valid finding + 1 hallucinated finding
+    mock_llm_text = """```json
+    {
+      "product_name": "vuln-webapp-llm",
+      "assessed_domains": ["AppSec", "SupplyChain"],
+      "findings": [
+        {
+          "title": "Unauthenticated IDOR on /orders/<order_id>",
+          "domain": "AppSec",
+          "cvss_v4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N",
+          "exploitability": {"reachability": "confirmed", "exposure": "internet", "preconditions": "GET /orders/<id>"},
+          "likelihood": 4, "business_impact": 4,
+          "evidence": [{"file": "app.py", "line": 19, "snippet_redacted": "SELECT id, user_id, total FROM orders"}],
+          "mappings": {"owasp": "A01:2025", "cwe": "CWE-639"},
+          "status": "Confirmed", "source": "llm-direct"
+        },
+        {
+          "title": "Hallucinated Issue",
+          "domain": "AppSec",
+          "cvss_v4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N",
+          "exploitability": {"reachability": "confirmed", "exposure": "internet", "preconditions": "none"},
+          "likelihood": 4, "business_impact": 4,
+          "evidence": [{"file": "nonexistent.py", "line": 42, "snippet_redacted": "nope()"}],
+          "mappings": {"owasp": "A01:2025", "cwe": "CWE-639"},
+          "status": "Confirmed", "source": "llm-direct"
+        }
+      ]
+    }
+    ```"""
+    parsed = extract_json_payload(mock_llm_text)
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp)
+        manual = out / "manual_findings.json"
+        manual.write_text(json.dumps(parsed), encoding="utf-8")
+        run_builtin_audit(str(vuln_dir), out, run_external=False)
+        normalize(out, manual)
+        verified = verify(out, vuln_dir)
+        by_title = {f["title"]: f for f in verified["findings"]}
+        assert_true(by_title["Unauthenticated IDOR on /orders/<order_id>"]["status"] == "Confirmed", "Valid LLM finding should stay Confirmed")
+        assert_true(by_title["Hallucinated Issue"]["status"] == "Needs validation", "Hallucinated LLM finding must be downgraded")
+    print("[PASS] Direct LLM auditor redaction, prompt builder, JSON extraction & anti-hallucination gate")
+
+
 def test_version_consistency():
     errs = check_consistency()
     assert_true(not errs, f"Version drift detected: {errs}")
@@ -193,5 +248,6 @@ if __name__ == "__main__":
     test_non_destructive_dedup_and_redaction()
     test_independent_verification_contract()
     test_builtin_audit_end_to_end()
+    test_direct_llm_auditor_pipeline()
     test_sample_output_pipeline()
-    print("ALL V2.2 EVAL TESTS PASSED")
+    print("ALL V3.0 EVAL TESTS PASSED")

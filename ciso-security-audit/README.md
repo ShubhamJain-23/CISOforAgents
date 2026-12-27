@@ -24,7 +24,7 @@ pip install ciso-security-audit
 ciso-security-audit install --agent antigravity
 ```
 
-Supported `--agent` targets: `antigravity`, `claude`, `cursor`, `windsurf`, `codex`, `all` (add `--project` to install into the current workspace instead of your home directory).
+Supported `--agent` targets: `antigravity`, `claude`, `cursor`, `windsurf`, `codex`, `plugin` (Antigravity full plugin bundle), `all` (add `--project` to install into the current workspace instead of your home directory).
 
 ---
 
@@ -34,14 +34,32 @@ Supported `--agent` targets: `antigravity`, `claude`, `cursor`, `windsurf`, `cod
 |---|---|
 | `ciso-security-audit install --agent <name> [--project]` | Install `SKILL.md`, playbooks, and scripts into your AI coding agent |
 | `ciso-security-audit path` | Print the installed skill directory containing `SKILL.md` |
-| `ciso-security-audit version` | Print the installed skill version (`v2.2.0`) |
+| `ciso-security-audit version` | Print the installed skill version (`v3.0.0`) |
 | `ciso-security-audit detect [target] --out-dir <dir>` | Multi-layer stack, monorepo, Cloud/IaC, and AI/MCP/RAG detection |
 | `ciso-security-audit scan [target] --out-dir <dir>` | Run built-in AST/multi-lang static analyzer + available external scanners |
 | `ciso-security-audit normalize --out-dir <dir> [--manual file]` | Merge scanner + manual findings with CVSS v4.0 & non-destructive dedup |
 | `ciso-security-audit verify [target] --out-dir <dir>` | Run 7-point independent evidence verification gate |
 | `ciso-security-audit report --out-dir <dir>` | Render 10-section `CISO_Security_Audit_Report.md` & `risk_register.csv` |
-| `ciso-security-audit audit [target] [--out-dir dir]` | Run the full cross-platform audit pipeline (saves report to `<target>/ciso-audit-report/`) |
+| `ciso-security-audit audit [target] [--llm] [--provider ...] [--out-dir dir]` | Run built-in AST/multi-lang audit + optional Direct LLM deep review + verification + report (saves to `<target>/ciso-audit-report/`) |
+| `ciso-security-audit llm-audit [target] [--provider auto\|openai\|anthropic\|gemini\|ollama]` | Force Direct LLM audit (OpenAI, Anthropic, Gemini, or local Ollama) with secret redaction before transmission |
 | `ciso-security-audit eval` | Run the built-in automated test & verification suite |
+
+---
+
+## Direct LLM Mode (`v3.0.0`)
+
+Run a CISO-level deep audit directly against an LLM from your terminal (zero extra dependencies, secrets redacted before transmission, and all findings checked by `verify_findings.py`):
+
+```bash
+# Auto-detect OPENAI_API_KEY / ANTHROPIC_API_KEY / GEMINI_API_KEY / OLLAMA_HOST
+ciso-security-audit audit . --llm
+
+# Explicit providers
+ciso-security-audit audit . --llm --provider openai --model gpt-4o
+ciso-security-audit audit . --llm --provider anthropic --model claude-sonnet-4-20250514
+ciso-security-audit audit . --llm --provider gemini --model gemini-2.5-flash
+ciso-security-audit audit . --llm --provider ollama --model llama3.1
+```
 
 ---
 

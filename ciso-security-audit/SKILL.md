@@ -1,10 +1,10 @@
 ---
 name: ciso-security-audit
-version: 2.2.0
+version: 3.0.0
 description: Perform a CISO-level cybersecurity audit of a codebase, application, cloud setup, or AI/LLM/MCP agent feature, producing an independently verified, evidence-backed risk report mapped to OWASP, MITRE ATT&CK/ATLAS, NIST CSF 2.0, and ISO 27001. Use this skill whenever the user asks for a security audit, security review, threat model, vulnerability assessment, pentest-readiness check, compliance gap analysis, SOC 2 / ISO prep, AI/MCP/RAG prompt-injection risk review, or asks "is this secure?", even if they don't say "audit".
 ---
 
-# CISO Security Audit Orchestrator (v2.2.0)
+# CISO Security Audit Orchestrator (v3.0.0)
 
 Operate as a modular CISO security audit orchestrator separating **Discovery**, **Independent Verification**, **Risk & Compliance Scoring**, **Remediation/Retest**, and **Board Reporting**.
 
@@ -42,6 +42,7 @@ Operate as a modular CISO security audit orchestrator separating **Discovery**, 
 2. Run cross-platform built-in static audit + native external scanners (writes `<out_dir>/stack.json`, `builtin_findings.json`, and `raw/`):
    `python3 "<skill_dir>/scripts/builtin_audit.py" "<target_path>" --out-dir "<out_dir>"`
 3. *(Optional on Linux/macOS with additional CLI tools)* Run `bash "<skill_dir>/scripts/run_scanners.sh" "<target_path>" --out-dir "<out_dir>"`.
+4. *(Direct LLM Mode without an interactive coding agent)* Run `python3 "<skill_dir>/scripts/llm_auditor.py" "<target_path>" --out-dir "<out_dir>" --provider auto` (supports OpenAI, Anthropic, Gemini, and local Ollama via `urllib.request`, redacting secrets before transmission and writing `<out_dir>/manual_findings.json`).
 
 ### Phases 1–9 — Specialist Discovery (Manual Analysis)
 Execute applicable specialist phases (loading references on demand) and inspect code/configs directly:

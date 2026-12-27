@@ -34,6 +34,10 @@ const AGENT_PATHS = {
     path.join(HOME, ".codex", "skills", "ciso-security-audit"),
     path.join(".codex", "skills", "ciso-security-audit"),
   ],
+  plugin: [
+    path.join(HOME, ".gemini", "config", "plugins", "ciso-security-audit"),
+    path.join(".agents", "plugins", "ciso-security-audit"),
+  ],
 };
 
 const SKILL_ITEMS = [
@@ -78,6 +82,15 @@ function installTo(dest) {
   console.log(`[+] Installed ciso-security-audit v${VERSION} -> ${dest}`);
 }
 
+function installPluginTo(dest) {
+  if (fs.existsSync(dest)) fs.rmSync(dest, { recursive: true, force: true });
+  fs.mkdirSync(dest, { recursive: true });
+  const pluginSrc = path.join(SKILL_DIR, "plugin");
+  if (fs.existsSync(pluginSrc)) copyFiltered(pluginSrc, dest);
+  installTo(path.join(dest, "skills", "ciso-security-audit"));
+  console.log(`[+] Installed ciso-security-audit plugin v${VERSION} -> ${dest}`);
+}
+
 function findPython() {
   for (const cmd of process.platform === "win32" ? ["python", "python3", "py"] : ["python3", "python"]) {
     const res = spawnSync(cmd, ["--version"], { stdio: "ignore" });
@@ -96,7 +109,7 @@ function runPy(scriptName, args) {
   return res.status ?? 1;
 }
 
-function printSummary(outDir) {
+function printSummary(outDir, usedLlm) {
   const fjson = path.join(outDir, "findings.json");
   if (!fs.existsSync(fjson)) return;
   try {
@@ -107,6 +120,7 @@ function printSummary(outDir) {
       if (cnt[f.severity] !== undefined) cnt[f.severity]++;
     }
     console.log("\n=== CISO Security Audit Summary ===");
+    console.log(`Mode     : ${usedLlm ? "Direct LLM + Static AST/Scanners" : "Static AST/Scanners (add --llm for Direct LLM deep review)"}`);
     console.log(`Findings : ${findings.length} total (Critical: ${cnt.Critical}, High: ${cnt.High}, Medium: ${cnt.Medium}, Low: ${cnt.Low})`);
     console.log(`Report   : ${path.join(outDir, "CISO_Security_Audit_Report.md")}`);
     console.log(`Register : ${path.join(outDir, "risk_register.csv")}`);
@@ -118,18 +132,19 @@ function printHelp() {
   console.log(`ciso-security-audit v${VERSION}
 
 Usage:
-  ciso-security-audit install [--agent antigravity|claude|cursor|windsurf|codex|all] [--project]
+  ciso-security-audit install [--agent antigravity|claude|cursor|windsurf|codex|plugin|all] [--project]
   ciso-security-audit path
   ciso-security-audit version | --version
+  ciso-security-audit audit [target] [--llm] [--provider auto|openai|anthropic|gemini|ollama] [--model name] [--base-url url] [--out-dir dir]
+  ciso-security-audit llm-audit [target] [--provider auto|openai|anthropic|gemini|ollama] [--model name] [--base-url url] [--out-dir dir]
   ciso-security-audit detect [target] [--out-dir dir]
   ciso-security-audit scan [target] [--out-dir dir]
   ciso-security-audit normalize [--out-dir dir] [--manual file]
   ciso-security-audit verify [target] [--out-dir dir]
   ciso-security-audit report [--out-dir dir]
-  ciso-security-audit audit [target] [--out-dir dir] [--manual file]
   ciso-security-audit eval
 
-By default, results are saved in <target>/ciso-audit-report/ (protected by .gitignore).`);
+Results are saved in <target>/ciso-audit-report/ by default (protected by .gitignore).`);
 }
 
 function parseFlags(args) {
@@ -138,15 +153,25 @@ function parseFlags(args) {
   let manual = null;
   let agent = "antigravity";
   let project = false;
+  let llm = false;
+  let provider = "auto";
+  let model = null;
+  let baseUrl = null;
+  let maxFiles = null;
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === "--out-dir" && args[i + 1]) outDir = args[++i];
     else if (a === "--manual" && args[i + 1]) manual = args[++i];
     else if (a === "--agent" && args[i + 1]) agent = args[++i];
     else if (a === "--project") project = true;
+    else if (a === "--llm") llm = true;
+    else if (a === "--provider" && args[i + 1]) provider = args[++i];
+    else if (a === "--model" && args[i + 1]) model = args[++i];
+    else if (a === "--base-url" && args[i + 1]) baseUrl = args[++i];
+    else if (a === "--max-files" && args[i + 1]) maxFiles = args[++i];
     else if (!a.startsWith("-")) target = a;
   }
-  return { target, outDir, manual, agent, project };
+  return { target, outDir, manual, agent, project, llm, provider, model, baseUrl, maxFiles };
 }
 
 function main() {
@@ -171,14 +196,16 @@ function main() {
   const opts = parseFlags(argv.slice(1));
 
   if (cmd === "install") {
-    const agents = opts.agent === "all" ? Object.keys(AGENT_PATHS) : [opts.agent];
+    const agents = opts.agent === "all" ? Object.keys(AGENT_PATHS).filter((k) => k !== "plugin") : [opts.agent];
     for (const ag of agents) {
       if (!AGENT_PATHS[ag]) {
         console.error(`Unknown agent '${ag}'. Choose: ${Object.keys(AGENT_PATHS).join(", ")}, all`);
         process.exit(1);
       }
       const [globP, projP] = AGENT_PATHS[ag];
-      installTo(opts.project ? path.resolve(process.cwd(), projP) : globP);
+      const dest = opts.project ? path.resolve(process.cwd(), projP) : globP;
+      if (ag === "plugin") installPluginTo(dest);
+      else installTo(dest);
     }
     process.exit(0);
   }
@@ -193,16 +220,29 @@ function main() {
   }
   if (cmd === "verify") process.exit(runPy(path.join("scripts", "verify_findings.py"), ["--out-dir", outDir, "--target", opts.target]));
   if (cmd === "report") process.exit(runPy(path.join("scripts", "build_report.py"), ["--out-dir", outDir]));
-  if (cmd === "audit") {
+  if (cmd === "audit" || cmd === "llm-audit") {
+    const useLlm = cmd === "llm-audit" || opts.llm;
     let rc = runPy(path.join("scripts", "builtin_audit.py"), [opts.target, "--out-dir", outDir]);
     if (rc !== 0) process.exit(rc);
-    const extra = ["--out-dir", outDir, ...(opts.manual ? ["--manual", opts.manual] : [])];
+
+    let manualPath = opts.manual;
+    if (useLlm) {
+      const llmArgs = [opts.target, "--out-dir", outDir, "--provider", opts.provider];
+      if (opts.model) llmArgs.push("--model", opts.model);
+      if (opts.baseUrl) llmArgs.push("--base-url", opts.baseUrl);
+      if (opts.maxFiles) llmArgs.push("--max-files", opts.maxFiles);
+      rc = runPy(path.join("scripts", "llm_auditor.py"), llmArgs);
+      if (rc !== 0) process.exit(rc);
+      manualPath = manualPath || path.join(outDir, "manual_findings.json");
+    }
+
+    const extra = ["--out-dir", outDir, ...(manualPath ? ["--manual", manualPath] : [])];
     rc = runPy(path.join("scripts", "normalize_findings.py"), extra);
     if (rc !== 0) process.exit(rc);
     rc = runPy(path.join("scripts", "verify_findings.py"), ["--out-dir", outDir, "--target", opts.target]);
     if (rc !== 0) process.exit(rc);
     rc = runPy(path.join("scripts", "build_report.py"), ["--out-dir", outDir]);
-    if (rc === 0) printSummary(outDir);
+    if (rc === 0) printSummary(outDir, useLlm);
     process.exit(rc);
   }
 
