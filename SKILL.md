@@ -1,10 +1,10 @@
 ---
 name: ciso-security-audit
-version: 3.0.0
+version: 3.0.2
 description: Perform a CISO-level cybersecurity audit of a codebase, application, cloud setup, or AI/LLM/MCP agent feature, producing an independently verified, evidence-backed risk report mapped to OWASP, MITRE ATT&CK/ATLAS, NIST CSF 2.0, and ISO 27001. Use this skill whenever the user asks for a security audit, security review, threat model, vulnerability assessment, pentest-readiness check, compliance gap analysis, SOC 2 / ISO prep, AI/MCP/RAG prompt-injection risk review, or asks "is this secure?", even if they don't say "audit".
 ---
 
-# CISO Security Audit Orchestrator (v3.0.0)
+# CISO Security Audit Orchestrator (v3.0.2)
 
 Operate as a modular CISO security audit orchestrator separating **Discovery**, **Independent Verification**, **Risk & Compliance Scoring**, **Remediation/Retest**, and **Board Reporting**.
 

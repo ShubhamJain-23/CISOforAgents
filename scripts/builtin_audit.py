@@ -501,11 +501,16 @@ def run_builtin_audit(target_dir: str, out_dir: Path, run_external: bool = True)
 
             # 1. Secrets across code/config files
             if ext in {".py", ".js", ".ts", ".jsx", ".tsx", ".go", ".rb", ".java", ".env", ".json", ".yml", ".yaml", ".tf", ".toml", ".ini", ".cfg"} or fname.startswith(".env"):
+                is_local_env = fname.startswith(".env") or rel.startswith("Keys/")
                 for idx, line in enumerate(text.splitlines(), 1):
+                    if "VITE_FIREBASE_API_KEY" in line or "NEXT_PUBLIC_" in line:
+                        continue
                     for pat, title, vec, lik, imp in SECRET_RULES:
                         if pat.search(line):
+                            adj_lik = 2 if is_local_env else lik
                             findings.append(_finding(
-                                title, "SupplyChain", vec, lik, imp, rel, idx, line,
+                                f"{title} (Local File)" if is_local_env else title,
+                                "SupplyChain", vec, adj_lik, imp, rel, idx, line,
                                 "CWE-798", "A07:2025", "T1552.001", "PR.DS", "A.8.12",
                                 "Revoke/rotate exposed secret immediately and move to environment variables or a secrets manager.",
                                 "Exposed credentials enable unauthorized access to cloud, database, or third-party APIs.",

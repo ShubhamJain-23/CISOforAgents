@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.0.2] - 2026-12-30
+### Changed
+- Fix npm-audit deduplication, idempotent secret redaction, local .env scoring/Top-5 grouping, and MITRE tactic mappings (plus PR #2 by @Nushkiee404)
+
+## [3.0.1] - 2026-12-30
+### Changed
+- Require valid CVSS v4.0 vector and framework mappings for Confirmed status (PR #2 by @Nushkiee404)
+
 ## [3.0.0] - 2026-12-27
 ### Added
 - **Direct LLM Audit Mode (`scripts/llm_auditor.py` + `--llm` / `llm-audit` CLI):** Run a full CISO deep audit directly against **OpenAI**, **Anthropic Claude**, **Google Gemini**, or local **Ollama / OpenAI-compatible** models using pure Python stdlib (`urllib.request`, zero extra dependencies).

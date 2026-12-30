@@ -265,7 +265,11 @@ def _parse_all_scanners(raw_dir: Path, mappings_db: dict) -> tuple[list[dict], s
                 out.append(_make_finding(
                     f"JS dependency vulnerability in {pkg}", "SupplyChain", info.get("severity", "moderate"),
                     manifest, 0, str(info.get("range", "")), "npm-audit",
-                    rule_id=f"npm:{pkg}", cwe="CWE-1395", mappings_db=mappings_db,
+                    rule_id=f"npm:{pkg}", cwe="CWE-1395",
+                    remediation=f"Upgrade {pkg} to a patched release via npm update / npm audit fix.",
+                    business_impact_stmt=f"Known vulnerability in transitive/direct npm dependency '{pkg}'.",
+                    attack_scenario=f"Exploitable if vulnerable code path in {pkg} is reachable at runtime.",
+                    mappings_db=mappings_db,
                 ))
             for adv in d.get("advisories", {}).values():
                 out.append(_make_finding(
@@ -384,8 +388,13 @@ def normalize(out_dir: Path, manual_file: Path | None = None) -> dict:
             ex_line = int(ex_ev.get("line", 0) or 0)
             ex_sink = existing.get("sink_signature") or ex_ev.get("snippet_redacted", "")[:60]
 
-            # Non-destructive deduplication: merge only if same file, same CWE/rule, AND (same exact line OR identical sink within +-3 lines)
-            same_location = (ex_line == f_line) or (abs(ex_line - f_line) <= 3 and ex_sink == f_sink)
+            # Non-destructive deduplication:
+            # - For line 0 (package/manifest-level SCA findings), require exact rule_id match so distinct packages never merge.
+            # - For line > 0, merge if same file, same CWE/rule, AND (same exact line OR identical sink within +-3 lines).
+            if f_line == 0 or ex_line == 0:
+                same_location = (ex_line == f_line) and (f.get("rule_id") == existing.get("rule_id"))
+            else:
+                same_location = (ex_line == f_line) or (abs(ex_line - f_line) <= 3 and ex_sink == f_sink)
             same_weakness = (f_cwe and ex_cwe and f_cwe == ex_cwe) or (f.get("rule_id") == existing.get("rule_id"))
             if ex_ev.get("file") == f_file and same_location and same_weakness:
                 if f.get("source") and f["source"] not in existing.get("source", ""):

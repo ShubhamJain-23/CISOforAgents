@@ -29,6 +29,14 @@ MITRE_TACTIC_MAP = {
     "T1552": "Credential Access (TA0006)",
     "T1059": "Execution (TA0002)",
     "T1195": "Initial Access / Supply Chain (TA0001)",
+    "T1189": "Initial Access (TA0001)",
+    "T1530": "Collection (TA0009)",
+    "T1213": "Collection (TA0009)",
+    "T1562": "Defense Evasion (TA0005)",
+    "T1565": "Impact (TA0040)",
+    "T1557": "Credential Access (TA0006)",
+    "T1068": "Privilege Escalation (TA0004)",
+    "T1611": "Privilege Escalation (TA0004)",
     "T1486": "Impact (TA0040)",
     "T1498": "Impact / DoS (TA0040)",
     "T1499": "Impact / DoS (TA0040)",
@@ -268,7 +276,16 @@ def build(out_dir: Path):
         "- **Top Risks (Business Language):**",
     ]
     if findings:
-        for idx, item in enumerate(findings[:5], 1):
+        seen_titles = set()
+        top_items = []
+        for item in findings:
+            t = item.get("title", "")
+            if t not in seen_titles:
+                seen_titles.add(t)
+                top_items.append(item)
+            if len(top_items) == 5:
+                break
+        for idx, item in enumerate(top_items, 1):
             stmt = item.get("business_impact_statement") or "Potential confidentiality, integrity, or availability exposure."
             lines.append(f"  {idx}. **{item.get('title')}** ({item.get('severity')}, Status: {item.get('status')}): {stmt}")
     else:

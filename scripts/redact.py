@@ -22,13 +22,15 @@ SECRET_PATTERNS = [
 
 
 def _mask(value: str, label: str) -> str:
+    if "****" in value:
+        return value
     prefix = value[:4] if len(value) >= 4 else "****"
     return f"{prefix}**** ({label})"
 
 
 def redact_text(text: str) -> str:
-    if not text:
-        return ""
+    if not text or "**** (" in text:
+        return text or ""
     result = text
     for pattern, label in SECRET_PATTERNS:
         if label == "Connection String Password":
