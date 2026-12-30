@@ -132,6 +132,101 @@ def test_independent_verification_contract():
     print("[PASS] 7-point independent verification contract & evidence-backed attack paths")
 
 
+
+def test_invalid_metadata_cannot_be_confirmed():
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp)
+        target = out / "target"
+        target.mkdir()
+
+        (target / "app.py").write_text(
+            'def login():\n    query = "SELECT * FROM users"\n',
+            encoding="utf-8"
+        )
+
+        findings = [
+            {
+                "title": "Invalid CVSS",
+                "domain": "AppSec",
+                "cvss_v4_vector": "INVALID",
+                "exploitability": {
+                    "reachability": "confirmed",
+                    "preconditions": "User input reaches query"
+                },
+                "evidence": [{
+                    "file": "app.py",
+                    "line": 2,
+                    "snippet_redacted": 'query = "SELECT * FROM users"'
+                }],
+                "mappings": {"owasp": "A05:2025"},
+                "status": "Confirmed",
+                "source": "manual"
+            },
+            {
+                "title": "Invalid OWASP Mapping",
+                "domain": "AppSec",
+                "cvss_v4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:L/SC:N/SI:N/SA:N",
+                "exploitability": {
+                    "reachability": "confirmed",
+                    "preconditions": "User input reaches query"
+                },
+                "evidence": [{
+                    "file": "app.py",
+                    "line": 2,
+                    "snippet_redacted": 'query = "SELECT * FROM users"'
+                }],
+                "mappings": {"owasp": "A99:2025"},
+                "status": "Confirmed",
+                "source": "manual"
+            },
+            {
+                "title": "Valid Metadata",
+                "domain": "AppSec",
+                "cvss_v4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:L/SC:N/SI:N/SA:N",
+                "exploitability": {
+                    "reachability": "confirmed",
+                    "preconditions": "User input reaches query"
+                },
+                "evidence": [{
+                    "file": "app.py",
+                    "line": 2,
+                    "snippet_redacted": 'query = "SELECT * FROM users"'
+                }],
+                "mappings": {"owasp": "A05:2025"},
+                "status": "Confirmed",
+                "source": "manual"
+            }
+        ]
+
+        # Write findings directly to bypass normalization.
+        findings_path = out / "findings.json"
+        findings_path.write_text(
+            json.dumps({
+                "product_name": "Metadata Verification Test",
+                "assessed_domains": ["AppSec"],
+                "findings": findings
+            }),
+            encoding="utf-8"
+        )
+
+        # Run the independent verifier.
+        res = verify(out, target)
+
+        assert_true(
+            res["findings"][0]["status"] == "Needs validation",
+            "Invalid CVSS must prevent Confirmed status"
+        )
+        assert_true(
+            res["findings"][1]["status"] == "Needs validation",
+            "Invalid OWASP mapping must prevent Confirmed status"
+        )
+        assert_true(
+            res["findings"][2]["status"] == "Confirmed",
+            "Valid evidence and metadata should remain Confirmed"
+        )
+
+    print("[PASS] Invalid metadata cannot receive Confirmed status")
+
 def test_sample_output_pipeline():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp)
@@ -247,6 +342,7 @@ if __name__ == "__main__":
     test_cvss_vector_engine()
     test_non_destructive_dedup_and_redaction()
     test_independent_verification_contract()
+    test_invalid_metadata_cannot_be_confirmed()
     test_builtin_audit_end_to_end()
     test_direct_llm_auditor_pipeline()
     test_sample_output_pipeline()
